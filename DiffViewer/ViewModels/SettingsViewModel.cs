@@ -77,6 +77,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         }
 
         LoadFromSettings();
+        _settings.Changed += OnSettingsChanged;
     }
 
     // ---------- Bindable state ----------
@@ -450,21 +451,34 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         StatusMessage = $"Remembered clone for {key.Owner}/{key.Repo}.";
     }
 
-    private void LoadFromSettings()
+    private void OnSettingsChanged(object? sender, SettingsChangedEventArgs e)
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+            dispatcher.BeginInvoke(new Action(() => LoadFromSettings(e.Previous)));
+        else
+            LoadFromSettings(e.Previous);
+    }
+
+    private void LoadFromSettings(AppSettings? previous = null)
     {
         _suppress = true;
         try
         {
             var s = _settings.Current;
-            FontFamily = s.FontFamily;
-            FontSize = s.FontSize;
-            TabWidth = s.TabWidth;
+            // Preserve edits that have not lost focus when another setting changes.
+            if (previous?.FontFamily != s.FontFamily) FontFamily = s.FontFamily;
+            if (previous?.FontSize != s.FontSize) FontSize = s.FontSize;
+            if (previous?.TabWidth != s.TabWidth) TabWidth = s.TabWidth;
             ShowLineNumbers = s.ShowLineNumbers;
             WordWrap = s.WordWrap;
             Theme = s.Theme;
-            ExternalEditorPath = s.ExternalEditorPath ?? string.Empty;
-            ExternalEditorLineArgFormat = s.ExternalEditorLineArgFormat ?? string.Empty;
-            LargeFileThresholdMb = (int)Math.Clamp(s.LargeFileThresholdBytes / (1024 * 1024), 1, 2048);
+            if (previous is null || previous.ExternalEditorPath != s.ExternalEditorPath)
+                ExternalEditorPath = s.ExternalEditorPath ?? string.Empty;
+            if (previous is null || previous.ExternalEditorLineArgFormat != s.ExternalEditorLineArgFormat)
+                ExternalEditorLineArgFormat = s.ExternalEditorLineArgFormat ?? string.Empty;
+            if (previous?.LargeFileThresholdBytes != s.LargeFileThresholdBytes)
+                LargeFileThresholdMb = (int)Math.Clamp(s.LargeFileThresholdBytes / (1024 * 1024), 1, 2048);
             ConfirmRevertHunk = !s.SuppressRevertHunkConfirmation;
             ConfirmDeleteFile = !s.SuppressDeleteFileConfirmation;
 
@@ -473,20 +487,26 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             IncludePreReleases = s.IncludePreReleases;
 
             PullRequestAutoRefresh = s.PullRequestAutoRefresh;
-            PullRequestPollIntervalSeconds = s.PullRequestPollIntervalSeconds;
+            if (previous?.PullRequestPollIntervalSeconds != s.PullRequestPollIntervalSeconds)
+                PullRequestPollIntervalSeconds = s.PullRequestPollIntervalSeconds;
 
-            RepoRoots.Clear();
-            foreach (var root in s.RepoRoots) RepoRoots.Add(root);
+            if (!RepoRoots.SequenceEqual(s.RepoRoots))
+            {
+                RepoRoots.Clear();
+                foreach (var root in s.RepoRoots) RepoRoots.Add(root);
+            }
 
             DefaultCloneDestination = s.DefaultCloneDestination ?? string.Empty;
 
-            RepoUrlMappings.Clear();
-            foreach (var kvp in s.RepoUrlMappings
-                .OrderBy(kvp => kvp.Key.ToWireString(), StringComparer.Ordinal))
+            if (previous is null || !ReferenceEquals(previous.RepoUrlMappings, s.RepoUrlMappings))
             {
-                RepoUrlMappings.Add(new RepoUrlMappingRow(kvp.Key, kvp.Value));
+                RepoUrlMappings.Clear();
+                foreach (var kvp in s.RepoUrlMappings.OrderBy(kvp => kvp.Key.ToWireString(), StringComparer.Ordinal))
+                    RepoUrlMappings.Add(new RepoUrlMappingRow(kvp.Key, kvp.Value));
             }
 
+            if (previous is not null && Equals(previous.ColorScheme, s.ColorScheme)) return;
+            _colorSchemeDebounce?.Stop();
             switch (s.ColorScheme)
             {
                 case ColorSchemeChoice.PresetScheme p:
@@ -505,6 +525,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _settings.Changed -= OnSettingsChanged;
         _colorSchemeDebounce?.Stop();
     }
 }

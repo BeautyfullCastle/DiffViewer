@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private const double DefaultWindowHeight = 800;
 
     private readonly ISettingsService? _settingsService;
+    private bool _changingGeometry;
 
     /// <summary>
     /// Cached reference to the file-list pane's <see cref="ColumnDefinition"/>
@@ -54,6 +55,8 @@ public partial class MainWindow : Window
             // itself does not trigger a redundant save.
             StateChanged += OnWindowStateChanged;
             Closing += OnWindowClosing;
+            _settingsService.Changed += OnLayoutSettingsChanged;
+            Closed += (_, _) => _settingsService.Changed -= OnLayoutSettingsChanged;
         }
     }
 
@@ -91,6 +94,12 @@ public partial class MainWindow : Window
             Width = DefaultWindowWidth;
             Height = DefaultWindowHeight;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            if (IsLoaded)
+            {
+                var area = SystemParameters.WorkArea;
+                Left = area.Left + (area.Width - Width) / 2;
+                Top = area.Top + (area.Height - Height) / 2;
+            }
             return;
         }
 
@@ -106,6 +115,27 @@ public partial class MainWindow : Window
             // RestoreBounds the user will un-maximize to.
             WindowState = System.Windows.WindowState.Maximized;
         }
+    }
+
+    private void OnLayoutSettingsChanged(object? sender, SettingsChangedEventArgs e)
+    {
+        if (e.Previous.FileListPaneWidthPixels == e.Current.FileListPaneWidthPixels &&
+            Equals(e.Previous.WindowState, e.Current.WindowState)) return;
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(new Action(() => OnLayoutSettingsChanged(sender, e)));
+            return;
+        }
+        if (_fileListColumn is not null && e.Previous.FileListPaneWidthPixels != e.Current.FileListPaneWidthPixels)
+            _fileListColumn.Width = new GridLength(FileListLayout.ClampWidth(e.Current.FileListPaneWidthPixels));
+        if (_changingGeometry || Equals(e.Previous.WindowState, e.Current.WindowState)) return;
+        _changingGeometry = true;
+        try
+        {
+            WindowState = System.Windows.WindowState.Normal;
+            ApplyInitialGeometry();
+        }
+        finally { _changingGeometry = false; }
     }
 
     private void OnWindowStateChanged(object? sender, EventArgs e)
@@ -170,7 +200,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void SaveCurrentGeometry()
     {
-        if (_settingsService is null) return;
+        if (_settingsService is null || _changingGeometry) return;
 
         bool isMaximized = WindowState == System.Windows.WindowState.Maximized;
         Rect bounds = isMaximized
@@ -186,6 +216,8 @@ public partial class MainWindow : Window
 
         var snapshot = new WindowStateSnapshot(
             bounds.Left, bounds.Top, bounds.Width, bounds.Height, isMaximized);
+        if (Equals(snapshot, _settingsService.Current.WindowState)) return;
+        _changingGeometry = true;
         try
         {
             _settingsService.Update(s => s with { WindowState = snapshot });
@@ -194,6 +226,7 @@ public partial class MainWindow : Window
         {
             // Best-effort persistence on a closing window — never crash.
         }
+        finally { _changingGeometry = false; }
     }
 
     /// <summary>

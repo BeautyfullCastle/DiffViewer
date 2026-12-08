@@ -33,6 +33,13 @@ public partial class App : Application
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args is ["--control", ..])
+        {
+            ConsoleAttacher.AttachToParent();
+            Environment.ExitCode = WindowControlPipe.RunClientAsync(args[1..]).GetAwaiter().GetResult();
+            return;
+        }
+
         try
         {
             // Must run before any WPF code. When the parent process is
@@ -274,6 +281,8 @@ public partial class App : Application
         }
 
         window.Show();
+        var windowCommands = new WindowCommands(_coordinator, settingsService);
+        _ = WindowControlPipe.ListenAsync(windowCommands, Dispatcher, _shutdownCts.Token);
 
         // Auto-update lifecycle (Phase 2.1 -> 2.3). The
         // UpdateNotificationViewModel state machine decides what to do

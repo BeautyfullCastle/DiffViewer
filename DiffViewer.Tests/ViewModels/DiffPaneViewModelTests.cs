@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -54,6 +55,42 @@ public class DiffPaneViewModelTests
         vm.PlaceholderMessage.Should().NotBeNull();
         vm.ShowPlaceholder.Should().BeTrue();
         vm.ShowEditors.Should().BeFalse();
+    }
+
+    [Fact]
+    public void SettingsCommand_UpdatesLiveToolbarProperties()
+    {
+        var settingsDirectory = Path.Combine(
+            Path.GetTempPath(), "DiffViewer.SettingsCommandViewTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(settingsDirectory);
+        try
+        {
+            var settings = new SettingsService(Path.Combine(settingsDirectory, "settings.json"));
+            using var main = new MainViewModel(
+                new FakeRepository(),
+                new DiffSide.WorkingTree(),
+                new DiffSide.WorkingTree(),
+                settingsService: settings);
+            var vm = main.DiffPane;
+
+            WindowSettingsCommand.Execute(new[] { "settings", "set", "ignoreWhitespace", "true" }, settings, null);
+            WindowSettingsCommand.Execute(new[] { "settings", "set", "showIntraLineDiff", "false" }, settings, null);
+            WindowSettingsCommand.Execute(new[] { "settings", "set", "isSideBySide", "false" }, settings, null);
+            WindowSettingsCommand.Execute(new[] { "settings", "set", "showVisibleWhitespace", "true" }, settings, null);
+            WindowSettingsCommand.Execute(new[] { "settings", "set", "liveUpdates", "false" }, settings, null);
+            WindowSettingsCommand.Execute(new[] { "settings", "set", "displayMode", "GroupedByDirectory" }, settings, main);
+
+            vm.IgnoreWhitespace.Should().BeTrue();
+            vm.ShowIntraLineDiff.Should().BeFalse();
+            vm.IsSideBySide.Should().BeFalse();
+            vm.ShowVisibleWhitespace.Should().BeTrue();
+            vm.LiveUpdates.Should().BeFalse();
+            main.FileList.DisplayMode.Should().Be(FileListDisplayMode.GroupedByDirectory);
+        }
+        finally
+        {
+            try { Directory.Delete(settingsDirectory, recursive: true); } catch { }
+        }
     }
 
     [Fact]

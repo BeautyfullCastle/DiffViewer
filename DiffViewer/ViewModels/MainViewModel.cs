@@ -62,6 +62,15 @@ public sealed partial class MainViewModel : ObservableObject, IShellViewModel, I
     public FileListViewModel FileList { get; }
     public DiffPaneViewModel DiffPane { get; }
 
+    /// <summary>Repository working-tree path for the active comparison.</summary>
+    public string RepoPath => _repository.Shape.WorkingDirectory ?? _repository.Shape.RepoRoot;
+
+    /// <summary>The left input side for the active comparison.</summary>
+    public DiffSide LeftSide => _left;
+
+    /// <summary>The right input side for the active comparison.</summary>
+    public DiffSide RightSide => _right;
+
     /// <summary>
     /// The pull-request watcher for this context, or <c>null</c> when
     /// the diff isn't backed by a PR. The coordinator subscribes to

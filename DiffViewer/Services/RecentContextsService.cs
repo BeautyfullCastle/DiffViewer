@@ -41,10 +41,7 @@ public sealed class RecentContextsService : IRecentContextsService
     private IReadOnlyList<RecentLaunchContext> _current = Array.Empty<RecentLaunchContext>();
 
     /// <summary>Default file path under <c>%APPDATA%\DiffViewer\recents.json</c> (mirrors <see cref="SettingsService.DefaultFilePath"/>).</summary>
-    public static string DefaultFilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "DiffViewer",
-        "recents.json");
+    public static string DefaultFilePath => Path.Combine(UserDataDirectory.Current, "recents.json");
 
     public IReadOnlyList<RecentLaunchContext> Current => _current;
 

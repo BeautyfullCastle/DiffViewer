@@ -514,6 +514,16 @@ public sealed partial class DiffPaneViewModel : ObservableObject, IDisposable
         _suppressSettingsWrite = true;
         try
         {
+            if (e.Previous.IgnoreWhitespace != e.Current.IgnoreWhitespace)
+                IgnoreWhitespace = e.Current.IgnoreWhitespace;
+            if (e.Previous.ShowIntraLineDiff != e.Current.ShowIntraLineDiff)
+                ShowIntraLineDiff = e.Current.ShowIntraLineDiff;
+            if (e.Previous.IsSideBySide != e.Current.IsSideBySide)
+                IsSideBySide = e.Current.IsSideBySide;
+            if (e.Previous.ShowVisibleWhitespace != e.Current.ShowVisibleWhitespace)
+                ShowVisibleWhitespace = e.Current.ShowVisibleWhitespace;
+            if (e.Previous.LiveUpdates != e.Current.LiveUpdates)
+                LiveUpdates = e.Current.LiveUpdates;
             if (!Equals(e.Previous.FontSize, e.Current.FontSize))
                 FontSize = e.Current.FontSize;
             if (!string.Equals(e.Previous.FontFamily, e.Current.FontFamily, StringComparison.Ordinal))

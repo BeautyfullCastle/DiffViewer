@@ -23,10 +23,7 @@ public sealed class SettingsService : ISettingsService
     private AppSettings _current = new();
 
     /// <summary>Default file path under <c>%APPDATA%\DiffViewer\</c>.</summary>
-    public static string DefaultFilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "DiffViewer",
-        "settings.json");
+    public static string DefaultFilePath => Path.Combine(UserDataDirectory.Current, "settings.json");
 
     public AppSettings Current => _current;
     public SettingsLoadOutcome LastLoadOutcome { get; private set; } = SettingsLoadOutcome.DefaultsUsed;

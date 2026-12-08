@@ -304,7 +304,8 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
     /// </summary>
     public async Task<bool> SwitchContextAsync(
         ParsedCommandLine parsed,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool showFailureDialog = true)
     {
         ArgumentNullException.ThrowIfNull(parsed);
 
@@ -313,7 +314,12 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
         SwitchingStatus = $"Loading {DescribeRepo(parsed.RepoPath)}\u2026";
         try
         {
-            return await SwitchContextCoreAsync(parsed, review: null, recordRecent: true, ct).ConfigureAwait(true);
+            return await SwitchContextCoreAsync(
+                parsed,
+                review: null,
+                recordRecent: true,
+                ct: ct,
+                showFailureDialog: showFailureDialog).ConfigureAwait(true);
         }
         finally
         {
@@ -327,7 +333,8 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
         ParsedCommandLine parsed,
         IReviewRef? review,
         bool recordRecent,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool showFailureDialog = true)
     {
         SwitchingStatus = "Loading repository\u2026";
         var newScope = new ContextScope(_appShutdownToken);
@@ -346,6 +353,9 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
             var msg = ex is ContextBuildException ex2
                 ? ex2.Message
                 : $"Failed to switch context: {ex.Message}";
+
+            if (!showFailureDialog)
+                return false;
 
             if (_dialog.ConfirmRemoveStaleEntry(parsed.RepoPath, msg))
             {

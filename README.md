@@ -147,6 +147,45 @@ inline in that terminal; when started from Explorer or a shortcut they
 fall back to the existing error dialog. Unknown flags fail loudly — a
 silent ignore would just hide difftool-style misconfiguration.
 
+### Control a running window
+
+Use `DiffViewer.exe --control list` to list the process IDs of windows that accept commands.
+Pass one of those IDs to control that window. PowerShell can also get the ID when it starts the app.
+
+```powershell
+$viewer = (Resolve-Path .\DiffViewer\bin\Release\net8.0-windows\win-x64\DiffViewer.exe).Path
+$window = Start-Process $viewer -ArgumentList '--repo "." --left HEAD~1 --right HEAD' -PassThru
+& $viewer --control $window.Id status | Out-String
+& $viewer --control $window.Id files | ConvertFrom-Json
+& $viewer --control $window.Id select 'src/Program.cs' | Out-String
+& $viewer --control $window.Id next change | Out-String
+& $viewer --control $window.Id theme dark | Out-String
+& $viewer --control $window.Id view inline | Out-String
+& $viewer --control $window.Id zoom 16 | Out-String
+```
+
+| Command | Action |
+| --- | --- |
+| `status` / `files` | Read the current comparison or list changed files and their layers. |
+| `filter [text]` | Filter the file list by path. Omit the text to clear the filter. |
+| `select <path> [layer]` | Select a changed file. Give its layer if both staged and unstaged changes exist. |
+| `next` / `previous` | Navigate to a change. Add `file` or `section` to navigate by that unit. |
+| `refresh` | Refresh the active comparison. |
+| `compare --repo <absolute-path> --left <ref> --right <ref> [--file <path>]` | Open another local comparison in the same window. |
+| `theme light\|dark` / `view split\|inline` | Change the application theme or text diff layout. |
+| `zoom in\|out\|reset\|<size>` | Change the editor font size. Ctrl+wheel over either text view uses the same zoom as Ctrl+plus and Ctrl+minus. |
+| `settings get [key]` / `settings set <key> <value>` | Read saved settings or update one value. Strings and enum names accept plain text. Arrays and objects use JSON. |
+| `capture <new.png>` | Save the rendered window content as a new PNG, including an open dialog when present. |
+| `dialog settings\|new\|shortcuts\|close` | Open the settings, new comparison or keyboard shortcuts dialog, or close the current dialog. |
+
+Commands return JSON on standard output. Errors go to standard error and set a nonzero exit code.
+In PowerShell, pipe output to `Out-String` or `ConvertFrom-Json` to wait for the GUI executable.
+The command channel is a local named pipe restricted to the current Windows user.
+
+The settings dialog also offers **Application theme** under **Diff appearance**. The default is **Light**.
+For a separate local profile, set `DIFFVIEWER_DATA_DIR` in the launching process before starting the window.
+The app stores that profile's settings and recent comparisons in the specified directory.
+
 ### Hook into `git` as an alias
 
 The simplest way to drive DiffViewer from `git` is a shell alias:

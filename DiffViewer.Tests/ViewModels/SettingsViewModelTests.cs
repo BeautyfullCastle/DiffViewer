@@ -11,6 +11,20 @@ namespace DiffViewer.Tests.ViewModels;
 
 public sealed class SettingsViewModelTests : IDisposable
 {
+    [Fact]
+    public void ExternalSettingsChange_PreservesUncommittedFieldsAndUpdatesChangedFields()
+    {
+        using var dialog = new SettingsViewModel(_service, useDispatcherTimer: false);
+        dialog.TabWidth = 7;
+        _service.Update(settings => settings with { FontSize = 19, Theme = AppTheme.Dark });
+        dialog.Theme.Should().Be(AppTheme.Dark);
+        dialog.FontSize.Should().Be(19);
+        dialog.TabWidth.Should().Be(7);
+        dialog.CommitNumericFields();
+        _service.Current.FontSize.Should().Be(19);
+        _service.Current.TabWidth.Should().Be(7);
+    }
+
     private readonly string _tempDir;
     private readonly string _settingsPath;
     private readonly SettingsService _service;
