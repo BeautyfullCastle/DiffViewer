@@ -207,6 +207,7 @@ public static class KeyboardShortcutCatalog
 
         new("Mouse actions", new ShortcutEntry[]
         {
+            new("Ctrl+wheel up / down", "Zoom in / out", "over a text diff"),
             new("Right-click hunk", "Stage / Unstage / Revert hunk", "working tree only"),
             new("Right-click file", "Stage / Unstage / Revert / Delete file", "working tree only"),
             new("Right-click file", "Copy name / repo-relative / full path; copy blob SHA"),

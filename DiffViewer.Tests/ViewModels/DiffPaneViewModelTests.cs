@@ -1032,6 +1032,26 @@ public class DiffPaneViewModelTests
     }
 
     [Fact]
+    public void ZoomCommands_ChangeFontSizeAndPersistWithinLimits()
+    {
+        var settings = new InMemorySettingsServiceForPane(new AppSettings { FontSize = 11.0 });
+        var vm = new DiffPaneViewModel(new FakeRepository(), settingsService: settings);
+
+        vm.ZoomInCommand.Execute(null);
+
+        vm.FontSize.Should().Be(12.0);
+        settings.Current.FontSize.Should().Be(12.0);
+
+        vm.FontSize = DiffPaneViewModel.MaxFontSize;
+        vm.ZoomInCommand.Execute(null);
+        vm.FontSize.Should().Be(DiffPaneViewModel.MaxFontSize);
+
+        vm.FontSize = DiffPaneViewModel.MinFontSize;
+        vm.ZoomOutCommand.Execute(null);
+        vm.FontSize.Should().Be(DiffPaneViewModel.MinFontSize);
+    }
+
+    [Fact]
     public void SideVisibility_DefaultsToBoth_WhenNoSettingsService()
     {
         var repo = new FakeRepository();

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO;
 using System.Windows.Controls;
+using System.Windows.Input;
 using DiffViewer.Rendering;
 using DiffViewer.Services;
 using DiffViewer.ViewModels;
@@ -338,6 +339,19 @@ public partial class DiffPaneView : UserControl
         RemoveRenderer(InlineEditor, ref _inlineBg);
         RemoveColorizer(InlineEditor, ref _inlineIntra);
         RemoveInlineLineNumberMargin();
+    }
+
+    private void OnEditorPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0 || _vm is null || e.Delta == 0)
+            return;
+
+        if (e.Delta > 0)
+            _vm.ZoomInCommand.Execute(null);
+        else
+            _vm.ZoomOutCommand.Execute(null);
+
+        e.Handled = true;
     }
 
     private static void RemoveRenderer<T>(TextEditor editor, ref T? renderer)

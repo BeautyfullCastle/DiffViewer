@@ -116,6 +116,7 @@
                                    VerticalScrollBarVisibility="Hidden"
                                    ContextMenu="{StaticResource DiffEditorContextMenu}"
                                    ContextMenuOpening="OnLeftEditorContextMenuOpening"
+                                   PreviewMouseWheel="OnEditorPreviewMouseWheel"
                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"/>
 
                 <GridSplitter Grid.Row="0" Grid.Column="1"
@@ -141,6 +142,7 @@
                                    VerticalScrollBarVisibility="Hidden"
                                    ContextMenu="{StaticResource DiffEditorContextMenu}"
                                    ContextMenuOpening="OnRightEditorContextMenuOpening"
+                                   PreviewMouseWheel="OnEditorPreviewMouseWheel"
                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"/>
 
                 <!-- HunkOverviewBar sits to the right of all editor content
@@ -183,6 +185,7 @@
                                    VerticalScrollBarVisibility="Auto"
                                    ContextMenu="{StaticResource DiffEditorContextMenu}"
                                    ContextMenuOpening="OnInlineEditorContextMenuOpening"
+                                   PreviewMouseWheel="OnEditorPreviewMouseWheel"
                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"/>
             </Grid>
 
