@@ -167,15 +167,15 @@ public class NewDiffDialogViewModelTests
     public void SwitchingTasks_PreservesSelectedSubmodeAndFormInput()
     {
         var vm = MakeVm();
-        vm.SelectedOption = vm.Tasks[0].Options[1];
+        vm.SelectOption(vm.Tasks[0].Options[1]);
         var workingCommit = (WorkingTreeVsCommitFormViewModel)vm.CurrentForm;
         workingCommit.CommitIsh = "feature";
 
         vm.SelectedTask = vm.Tasks[1];
-        vm.SelectedOption = vm.Tasks[1].Options[1];
+        vm.SelectOption(vm.Tasks[1].Options[1]);
         vm.SelectedTask = vm.Tasks[0];
 
-        vm.SelectedOption.Should().BeSameAs(vm.Tasks[0].Options[1]);
+        vm.SelectedProvider.Should().BeSameAs(vm.Tasks[0].Options[1]);
         vm.CurrentForm.Should().BeSameAs(workingCommit);
         workingCommit.CommitIsh.Should().Be("feature");
     }
@@ -200,15 +200,15 @@ public class NewDiffDialogViewModelTests
     {
         var vm = MakeVm();
         var selectedTask = vm.SelectedTask;
-        var selectedOption = vm.SelectedOption;
+        var selectedOption = vm.SelectedProvider;
 
         vm.SelectedTask = null!;
         vm.SelectedTask = new NewDiffTask("stale", System.Array.Empty<IDiffModeProvider>());
-        vm.SelectedOption = null!;
-        vm.SelectedOption = new WorkingTreeVsCommitProvider();
+        vm.SelectOption(null);
+        vm.SelectOption(new WorkingTreeVsCommitProvider());
 
         vm.SelectedTask.Should().BeSameAs(selectedTask);
-        vm.SelectedOption.Should().BeSameAs(selectedOption);
+        vm.SelectedProvider.Should().BeSameAs(selectedOption);
     }
 
     [Fact]

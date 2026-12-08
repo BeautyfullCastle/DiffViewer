@@ -22,6 +22,7 @@ public sealed class NewDiffTask
     public string DisplayName { get; }
     public IReadOnlyList<IDiffModeProvider> Options { get; }
     public bool HasOptions => Options.Count > 1;
+    public override string ToString() => DisplayName;
     internal IDiffModeProvider DefaultOption => Options[0];
     internal IDiffModeProvider? LastOption { get; set; }
 }
@@ -89,21 +90,15 @@ public sealed partial class NewDiffDialogViewModel : ObservableObject
         }
     }
 
-    /// <summary>Null or stale provider updates do not change the active option.</summary>
-    public IDiffModeProvider SelectedOption
+    public void SelectOption(IDiffModeProvider? option)
     {
-        get => _selectedOption;
-        set
-        {
-            if (value is null || !SelectedTask.Options.Contains(value)) return;
-            Select(SelectedTask, value);
-        }
+        if (option is not null && SelectedTask.Options.Contains(option)) Select(SelectedTask, option);
     }
 
     /// <summary>Provider selected by the active task and option.</summary>
     public IDiffModeProvider SelectedProvider
     {
-        get => SelectedOption;
+        get => _selectedOption;
         set
         {
             if (value is null || !Providers.Contains(value)) return;
@@ -137,7 +132,6 @@ public sealed partial class NewDiffDialogViewModel : ObservableObject
         CurrentForm = GetForm(option);
         CurrentForm.PropertyChanged += OnFormPropertyChanged;
         if (taskChanged) OnPropertyChanged(nameof(SelectedTask));
-        OnPropertyChanged(nameof(SelectedOption));
         OnPropertyChanged(nameof(SelectedProvider));
         OnPropertyChanged(nameof(CurrentForm));
         OnPropertyChanged(nameof(IsOkEnabled));

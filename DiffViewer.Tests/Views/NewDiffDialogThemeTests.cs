@@ -1,6 +1,10 @@
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Threading;
 using DiffViewer.Services;
 using DiffViewer.ViewModels;
 using DiffViewer.Views;
@@ -12,11 +16,37 @@ namespace DiffViewer.Tests.Views;
 public class NewDiffDialogThemeTests
 {
     [WpfFact]
+    public async Task ReturningToTask_ShowsThePreviouslySelectedMethod()
+    {
+        var vm = CreateViewModel();
+        var dialog = new NewDiffDialog(vm) { ShowActivated = false, Opacity = 0 };
+        try
+        {
+            dialog.Show();
+            vm.SelectedTask = vm.Tasks[1];
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var methods = FindToggles(dialog).OfType<RadioButton>().ToArray();
+            methods.Should().HaveCount(2);
+            methods[0].IsChecked.Should().BeTrue();
+            var peer = new RadioButtonAutomationPeer(methods[1]);
+            ((ISelectionItemProvider)peer.GetPattern(PatternInterface.SelectionItem)).Select();
+            vm.CurrentForm.Should().BeOfType<BranchVsMergeBaseFormViewModel>();
+
+            vm.SelectedTask = vm.Tasks[0];
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            vm.SelectedTask = vm.Tasks[1];
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var checkedMethod = FindToggles(dialog).OfType<RadioButton>().Should()
+                .ContainSingle(button => button.IsChecked == true).Which;
+            checkedMethod.Content.Should().Be(vm.Tasks[1].Options[1].DisplayName);
+        }
+        finally { dialog.Close(); }
+    }
+
+    [WpfFact]
     public void RefPickersUseTheSameThemeAsTheWorktreeButton()
     {
-        var validator = new DiffLaunchValidator(new ProcessCommandLineEnvironment());
-        var vm = new NewDiffDialogViewModel(DiffModeRegistry.BuildDefault(), validator,
-            new LibGit2GitRefEnumerator(), new LibGit2GitWorktreeEnumerator(), new NullRecentContextsService());
+        var vm = CreateViewModel();
         var dialog = new NewDiffDialog(vm);
         try
         {
@@ -46,6 +76,10 @@ public class NewDiffDialogThemeTests
         }
         finally { dialog.Close(); }
     }
+
+    private static NewDiffDialogViewModel CreateViewModel() => new(DiffModeRegistry.BuildDefault(),
+        new DiffLaunchValidator(new ProcessCommandLineEnvironment()), new LibGit2GitRefEnumerator(),
+        new LibGit2GitWorktreeEnumerator(), new NullRecentContextsService());
 
     private static IEnumerable<ToggleButton> FindToggles(DependencyObject parent)
     {

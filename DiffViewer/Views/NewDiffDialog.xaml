@@ -16,6 +16,7 @@
         ResizeMode="NoResize">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <vw:SelectedMethodConverter x:Key="SelectedMethod"/>
         <Style TargetType="TextBlock" x:Key="FieldLabel">
             <Setter Property="Margin" Value="0,8,0,2"/>
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
@@ -285,13 +286,24 @@
             <StackPanel>
                 <StackPanel Margin="0,0,0,10"
                             Visibility="{Binding SelectedTask.HasOptions, Converter={StaticResource BoolToVis}}">
-                    <Label Content="Comparison _method" Target="{Binding ElementName=ComparisonMethod}"
-                           Padding="0,0,0,3" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                    <ComboBox x:Name="ComparisonMethod" Padding="4,3"
-                              ItemsSource="{Binding SelectedTask.Options}"
-                              DisplayMemberPath="DisplayName"
-                              SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
-                              IsSynchronizedWithCurrentItem="False"/>
+                    <TextBlock Text="Comparison method" Margin="0,0,0,3"
+                               Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    <ItemsControl ItemsSource="{Binding SelectedTask.Options}"
+                                  AutomationProperties.Name="Comparison method">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Content="{Binding DisplayName}" GroupName="ComparisonMethod"
+                                             Margin="0,2" Checked="OnComparisonMethodChecked">
+                                    <RadioButton.IsChecked>
+                                        <MultiBinding Converter="{StaticResource SelectedMethod}" Mode="OneWay">
+                                            <Binding/>
+                                            <Binding Path="DataContext.SelectedProvider" RelativeSource="{RelativeSource AncestorType=Window}"/>
+                                        </MultiBinding>
+                                    </RadioButton.IsChecked>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
                 <ContentControl Content="{Binding CurrentForm}"/>
             </StackPanel>

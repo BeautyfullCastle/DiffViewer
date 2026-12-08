@@ -1,5 +1,7 @@
 using System;
 using System.Windows;
+using System.Windows.Controls;
+using DiffViewer.Services;
 using DiffViewer.ViewModels;
 
 namespace DiffViewer.Views;
@@ -14,6 +16,12 @@ namespace DiffViewer.Views;
 public partial class NewDiffDialog : Window
 {
     private readonly NewDiffDialogViewModel _vm;
+
+    private void OnComparisonMethodChecked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { DataContext: IDiffModeProvider method })
+            _vm.SelectOption(method);
+    }
 
     public NewDiffDialog(NewDiffDialogViewModel vm)
     {
