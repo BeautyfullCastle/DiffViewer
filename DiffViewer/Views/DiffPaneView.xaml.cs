@@ -265,6 +265,7 @@ public partial class DiffPaneView : UserControl
     {
         if (_inlineLineNumberMargin is not null) return;
         _inlineLineNumberMargin = new InlineLineNumberMargin();
+        _inlineLineNumberMargin.SetResourceReference(Control.ForegroundProperty, "EditorLineNumberBrush");
         _inlineLineNumberSeparator = ICSharpCode.AvalonEdit.Editing.DottedLineMargin.Create();
         InlineEditor.TextArea.LeftMargins.Insert(0, _inlineLineNumberMargin);
         InlineEditor.TextArea.LeftMargins.Insert(1, _inlineLineNumberSeparator);

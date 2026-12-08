@@ -16,7 +16,7 @@
         <!-- Section header shared by the four ref groups. -->
         <Style TargetType="TextBlock" x:Key="GroupHeader">
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="#444"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
             <Setter Property="Margin" Value="0,8,0,3"/>
         </Style>
         <!-- One row in a ref-list ItemsControl: a clickable button
@@ -30,7 +30,7 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#E8F0FE"/>
+                    <Setter Property="Background" Value="{DynamicResource SelectedBrush}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -49,8 +49,8 @@
            AllowsTransparency="True"
            PopupAnimation="Fade"
            Opened="OnPopupOpened">
-        <Border Background="White"
-                BorderBrush="#BBB"
+        <Border Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrushDim}"
                 BorderThickness="1"
                 Padding="10"
                 MinWidth="360"
@@ -80,7 +80,7 @@
                                Text="Loading…"
                                Margin="8,0,0,0"
                                VerticalAlignment="Center"
-                               Foreground="#888"
+                               Foreground="{DynamicResource MutedTextBrush}"
                                Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}"/>
                 </Grid>
 
@@ -118,7 +118,7 @@
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{Binding FriendlyName}"/>
                                                 <TextBlock Text="{Binding TipShortSha, StringFormat=' · {0}'}"
-                                                           Foreground="#888" Margin="6,0,0,0"/>
+                                                           Foreground="{DynamicResource MutedTextBrush}" Margin="6,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -139,7 +139,7 @@
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{Binding FriendlyName}"/>
                                                 <TextBlock Text="{Binding TipShortSha, StringFormat=' · {0}'}"
-                                                           Foreground="#888" Margin="6,0,0,0"/>
+                                                           Foreground="{DynamicResource MutedTextBrush}" Margin="6,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -160,7 +160,7 @@
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{Binding FriendlyName}"/>
                                                 <TextBlock Text="{Binding TipShortSha, StringFormat=' · {0}'}"
-                                                           Foreground="#888" Margin="6,0,0,0"/>
+                                                           Foreground="{DynamicResource MutedTextBrush}" Margin="6,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -182,10 +182,10 @@
                                                 <TextBlock Text="{Binding SymbolicName}"
                                                            FontFamily="Consolas"/>
                                                 <TextBlock Text="{Binding Subject}"
-                                                           Foreground="#555" Margin="8,0,0,0"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="8,0,0,0"
                                                            MaxWidth="200" TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding TipShortSha, StringFormat=' · {0}'}"
-                                                           Foreground="#888" Margin="6,0,0,0"/>
+                                                           Foreground="{DynamicResource MutedTextBrush}" Margin="6,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -195,7 +195,7 @@
 
                         <!-- Empty state (only when loaded + no visible rows). -->
                         <TextBlock Margin="0,8,0,0"
-                                   Foreground="#999"
+                                   Foreground="{DynamicResource MutedTextBrush}"
                                    FontStyle="Italic"
                                    Text="No refs match."
                                    Visibility="{Binding HasAnyVisibleRefs, Converter={StaticResource FalseToVisibility}}"/>
@@ -205,7 +205,7 @@
                 <!-- Merge-base composer. Always visible at the bottom so
                      the user can opt in without scrolling. -->
                 <Border Grid.Row="2"
-                        BorderBrush="#DDD" BorderThickness="0,1,0,0"
+                        BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"
                         Margin="0,10,0,0" Padding="0,8,0,0">
                     <StackPanel>
                         <TextBlock Text="Or compose a merge-base of two refs" Style="{StaticResource GroupHeader}"/>
@@ -230,7 +230,7 @@
                                     Click="OnRefRowClicked"/>
                         </Grid>
                         <TextBlock Text="{Binding MergeBaseError}"
-                                   Foreground="DarkRed"
+                                   Foreground="{DynamicResource ErrorTextBrush}"
                                    TextWrapping="Wrap"
                                    Margin="0,4,0,0"
                                    Visibility="{Binding MergeBaseError, Converter={StaticResource StringToVisibility}}"/>

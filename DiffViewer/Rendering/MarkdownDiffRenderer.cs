@@ -2,6 +2,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
+using DiffViewer.Models;
 using Markdig;
 using Markdig.Extensions.Tables;
 using Markdig.Syntax;
@@ -59,24 +60,65 @@ internal static class MarkdownDiffRenderer
         .UseAdvancedExtensions()
         .Build();
 
-    private static readonly Brush DeletedBg = new SolidColorBrush(Color.FromRgb(0xFF, 0xE0, 0xE0));
-    private static readonly Brush InsertedBg = new SolidColorBrush(Color.FromRgb(0xE0, 0xFF, 0xE0));
-    private static readonly Brush DeletedFg = new SolidColorBrush(Color.FromRgb(0xA0, 0x00, 0x00));
-    private static readonly Brush InsertedFg = new SolidColorBrush(Color.FromRgb(0x00, 0x50, 0x00));
-    private static readonly Brush CodeBg = new SolidColorBrush(Color.FromRgb(0xF4, 0xF4, 0xF4));
-    private static readonly Brush HrBrush = new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xCC));
-    private static readonly Brush QuoteBorder = new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xCC));
+    private sealed record Palette(
+        Brush DeletedBg, Brush InsertedBg, Brush DeletedFg, Brush InsertedFg,
+        Brush CodeBg, Brush HrBrush, Brush QuoteBorder, Brush UrlChangedFg,
+        Brush DocumentBg, Brush DocumentFg, Brush MutedFg);
 
-    static MarkdownDiffRenderer()
+    private static readonly Palette LightPalette = CreatePalette(
+        deletedBackground: Color.FromRgb(0xFF, 0xE0, 0xE0),
+        insertedBackground: Color.FromRgb(0xE0, 0xFF, 0xE0),
+        deletedForeground: Color.FromRgb(0xA0, 0x00, 0x00),
+        insertedForeground: Color.FromRgb(0x00, 0x50, 0x00),
+        codeBackground: Color.FromRgb(0xF4, 0xF4, 0xF4),
+        rule: Color.FromRgb(0xCC, 0xCC, 0xCC),
+        quoteBorder: Color.FromRgb(0xCC, 0xCC, 0xCC),
+        changedUrl: Color.FromRgb(0xCC, 0x66, 0x00),
+        documentBackground: Colors.White,
+        documentForeground: Color.FromRgb(0x20, 0x20, 0x20),
+        mutedForeground: Color.FromRgb(0x55, 0x55, 0x55));
+
+    private static readonly Palette DarkPalette = CreatePalette(
+        deletedBackground: Color.FromArgb(0x66, 0xA5, 0x3D, 0x45),
+        insertedBackground: Color.FromArgb(0x66, 0x35, 0x8A, 0x52),
+        deletedForeground: Color.FromRgb(0xFF, 0xB4, 0xB4),
+        insertedForeground: Color.FromRgb(0xB4, 0xF0, 0xC2),
+        codeBackground: Color.FromRgb(0x2D, 0x2D, 0x30),
+        rule: Color.FromRgb(0x55, 0x55, 0x5A),
+        quoteBorder: Color.FromRgb(0x55, 0x55, 0x5A),
+        changedUrl: Color.FromRgb(0xFF, 0xB8, 0x60),
+        documentBackground: Color.FromRgb(0x1E, 0x1E, 0x1E),
+        documentForeground: Color.FromRgb(0xE6, 0xE6, 0xE6),
+        mutedForeground: Color.FromRgb(0xB0, 0xB0, 0xB0));
+
+    private static Palette CreatePalette(
+        Color deletedBackground,
+        Color insertedBackground,
+        Color deletedForeground,
+        Color insertedForeground,
+        Color codeBackground,
+        Color rule,
+        Color quoteBorder,
+        Color changedUrl,
+        Color documentBackground,
+        Color documentForeground,
+        Color mutedForeground) => new(
+            Freeze(deletedBackground), Freeze(insertedBackground),
+            Freeze(deletedForeground), Freeze(insertedForeground),
+            Freeze(codeBackground), Freeze(rule), Freeze(quoteBorder),
+            Freeze(changedUrl), Freeze(documentBackground),
+            Freeze(documentForeground), Freeze(mutedForeground));
+
+    private static Brush Freeze(Color color)
     {
-        DeletedBg.Freeze(); InsertedBg.Freeze();
-        DeletedFg.Freeze(); InsertedFg.Freeze();
-        CodeBg.Freeze(); HrBrush.Freeze(); QuoteBorder.Freeze();
-        UrlChangedFg.Freeze();
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
-    public static FlowDocument Render(string oldText, string newText)
+    public static FlowDocument Render(string oldText, string newText, AppTheme theme = AppTheme.Light)
     {
+        Palette palette = theme == AppTheme.Dark ? DarkPalette : LightPalette;
         var oldDoc = Markdown.Parse(oldText, Pipeline);
         var newDoc = Markdown.Parse(newText, Pipeline);
 
@@ -92,11 +134,13 @@ internal static class MarkdownDiffRenderer
             FontSize = 14,
             PagePadding = new Thickness(24, 16, 24, 16),
             ColumnWidth = double.PositiveInfinity,
+            Background = palette.DocumentBg,
+            Foreground = palette.DocumentFg,
         };
 
         foreach (var op in ops)
         {
-            foreach (var block in RenderOp(op))
+            foreach (var block in RenderOp(op, palette))
                 fd.Blocks.Add(block);
         }
 
@@ -443,25 +487,25 @@ internal static class MarkdownDiffRenderer
 
     private enum Mode { Normal, Deleted, Inserted }
 
-    private static IEnumerable<WpfBlock> RenderOp(Op op) => op switch
+    private static IEnumerable<WpfBlock> RenderOp(Op op, Palette palette) => op switch
     {
         // For text-eligible kinds, route Equal pairs through the token-diff
         // path too — that way URL-only changes inside an otherwise-Equal
         // hyperlink (text identical, URL differs) get the orange tint +
         // tooltip from BuildTokenInline, instead of silently rendering as
         // a normal blue hyperlink with the new URL.
-        EqualOp e when IsTokenEligible(e.New.Kind) => RenderReplace(e.Old, e.New),
-        EqualOp e => RenderBlockShape(e.New, Mode.Normal),
-        DeleteOp d => RenderBlockShape(d.Old, Mode.Deleted),
-        InsertOp i => RenderBlockShape(i.New, Mode.Inserted),
-        ReplaceOp r => RenderReplace(r.Old, r.New),
+        EqualOp e when IsTokenEligible(e.New.Kind) => RenderReplace(e.Old, e.New, palette),
+        EqualOp e => RenderBlockShape(e.New, Mode.Normal, palette),
+        DeleteOp d => RenderBlockShape(d.Old, Mode.Deleted, palette),
+        InsertOp i => RenderBlockShape(i.New, Mode.Inserted, palette),
+        ReplaceOp r => RenderReplace(r.Old, r.New, palette),
         _ => Array.Empty<WpfBlock>(),
     };
 
     private static bool IsTokenEligible(BlockKind kind) =>
         kind is BlockKind.Paragraph or BlockKind.Heading or BlockKind.ListItem;
 
-    private static IEnumerable<WpfBlock> RenderBlockShape(DiffBlock db, Mode mode)
+    private static IEnumerable<WpfBlock> RenderBlockShape(DiffBlock db, Mode mode, Palette palette)
     {
         switch (db.Kind)
         {
@@ -474,9 +518,9 @@ internal static class MarkdownDiffRenderer
                     FontWeight = FontWeights.Bold,
                     Margin = new Thickness(0, 12, 0, 6),
                 };
-                foreach (var inl in BuildInlinesFrom(h.Inline, mode))
+                foreach (var inl in BuildInlinesFrom(h.Inline, mode, palette))
                     headingPara.Inlines.Add(inl);
-                yield return Decorate(headingPara, mode, fullBlock: true);
+                yield return Decorate(headingPara, mode, fullBlock: true, palette);
                 break;
             }
 
@@ -487,9 +531,9 @@ internal static class MarkdownDiffRenderer
                 {
                     Margin = new Thickness(0, 4, 0, 4),
                 };
-                foreach (var inl in BuildInlinesFrom(p.Inline, mode))
+                foreach (var inl in BuildInlinesFrom(p.Inline, mode, palette))
                     paraPara.Inlines.Add(inl);
-                yield return Decorate(paraPara, mode, fullBlock: true);
+                yield return Decorate(paraPara, mode, fullBlock: true, palette);
                 break;
             }
 
@@ -501,7 +545,7 @@ internal static class MarkdownDiffRenderer
                 {
                     FontFamily = new FontFamily("Consolas"),
                     FontSize = 12,
-                    Background = mode == Mode.Normal ? CodeBg : BackgroundFor(mode),
+                    Background = mode == Mode.Normal ? palette.CodeBg : BackgroundFor(mode, palette),
                     Padding = new Thickness(8, 6, 8, 6),
                     Margin = new Thickness(0, 6, 0, 6),
                 };
@@ -510,7 +554,7 @@ internal static class MarkdownDiffRenderer
                     var langRun = new Run("[" + lang + "]\n")
                     {
                         FontSize = 10,
-                        Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88)),
+                        Foreground = palette.MutedFg,
                     };
                     para.Inlines.Add(langRun);
                 }
@@ -544,10 +588,10 @@ internal static class MarkdownDiffRenderer
                 ParagraphBlock? firstPara = lib.OfType<ParagraphBlock>().FirstOrDefault();
                 if (firstPara is not null)
                 {
-                    foreach (var inl in BuildInlinesFrom(firstPara.Inline, mode))
+                    foreach (var inl in BuildInlinesFrom(firstPara.Inline, mode, palette))
                         para.Inlines.Add(inl);
                 }
-                yield return Decorate(para, mode, fullBlock: true);
+                yield return Decorate(para, mode, fullBlock: true, palette);
                 break;
             }
 
@@ -560,21 +604,21 @@ internal static class MarkdownDiffRenderer
                     {
                         var para = new Paragraph
                         {
-                            BorderBrush = QuoteBorder,
+                            BorderBrush = palette.QuoteBorder,
                             BorderThickness = new Thickness(3, 0, 0, 0),
                             Padding = new Thickness(8, 2, 0, 2),
                             Margin = new Thickness(0, 4, 0, 4),
-                            Foreground = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55)),
+                            Foreground = palette.MutedFg,
                         };
-                        foreach (var inl in BuildInlinesFrom(cp.Inline, mode))
+                        foreach (var inl in BuildInlinesFrom(cp.Inline, mode, palette))
                             para.Inlines.Add(inl);
-                        yield return Decorate(para, mode, fullBlock: true);
+                        yield return Decorate(para, mode, fullBlock: true, palette);
                     }
                     else
                     {
                         // Nested non-paragraph content in a blockquote falls
                         // back to plain text — spike limitation.
-                        yield return Decorate(new Paragraph(new Run(BlockText(child))), mode, fullBlock: true);
+                        yield return Decorate(new Paragraph(new Run(BlockText(child))), mode, fullBlock: true, palette);
                     }
                 }
                 break;
@@ -584,7 +628,7 @@ internal static class MarkdownDiffRenderer
             {
                 yield return new BlockUIContainer(new System.Windows.Controls.Border
                 {
-                    BorderBrush = HrBrush,
+                    BorderBrush = palette.HrBrush,
                     BorderThickness = new Thickness(0, 0, 0, 1),
                     Margin = new Thickness(0, 8, 0, 8),
                 });
@@ -601,13 +645,13 @@ internal static class MarkdownDiffRenderer
                     Margin = new Thickness(0, 6, 0, 6),
                 };
                 para.Inlines.Add(new Run(BlockText(db.Source)));
-                yield return Decorate(para, mode, fullBlock: true);
+                yield return Decorate(para, mode, fullBlock: true, palette);
                 break;
             }
 
             default:
             {
-                yield return Decorate(new Paragraph(new Run(BlockText(db.Source))), mode, fullBlock: true);
+                yield return Decorate(new Paragraph(new Run(BlockText(db.Source))), mode, fullBlock: true, palette);
                 break;
             }
         }
@@ -618,41 +662,41 @@ internal static class MarkdownDiffRenderer
         1 => 26, 2 => 22, 3 => 19, 4 => 17, 5 => 15, _ => 14,
     };
 
-    private static WpfBlock Decorate(Paragraph p, Mode mode, bool fullBlock)
+    private static WpfBlock Decorate(Paragraph p, Mode mode, bool fullBlock, Palette palette)
     {
         if (mode == Mode.Normal) return p;
         if (fullBlock)
         {
-            p.Background = BackgroundFor(mode);
+            p.Background = BackgroundFor(mode, palette);
             if (mode == Mode.Deleted)
             {
                 p.TextDecorations = TextDecorations.Strikethrough;
-                p.Foreground = DeletedFg;
+                p.Foreground = palette.DeletedFg;
             }
             else
             {
-                p.Foreground = InsertedFg;
+                p.Foreground = palette.InsertedFg;
             }
         }
         return p;
     }
 
-    private static Brush BackgroundFor(Mode mode) =>
-        mode == Mode.Deleted ? DeletedBg : InsertedBg;
+    private static Brush BackgroundFor(Mode mode, Palette palette) =>
+        mode == Mode.Deleted ? palette.DeletedBg : palette.InsertedBg;
 
     // ---------- inline (in-paragraph) rendering ----------
 
-    private static IEnumerable<WpfInline> BuildInlinesFrom(MdContainerInline? container, Mode mode)
+    private static IEnumerable<WpfInline> BuildInlinesFrom(MdContainerInline? container, Mode mode, Palette palette)
     {
         if (container is null) yield break;
         foreach (var inl in container)
         {
-            foreach (var wpf in BuildInline(inl, mode))
+            foreach (var wpf in BuildInline(inl, mode, palette))
                 yield return wpf;
         }
     }
 
-    private static IEnumerable<WpfInline> BuildInline(MdInline inline, Mode mode)
+    private static IEnumerable<WpfInline> BuildInline(MdInline inline, Mode mode, Palette palette)
     {
         switch (inline)
         {
@@ -664,7 +708,7 @@ internal static class MarkdownDiffRenderer
             {
                 var span = new Span();
                 foreach (var child in em)
-                    foreach (var wpf in BuildInline(child, mode))
+                    foreach (var wpf in BuildInline(child, mode, palette))
                         span.Inlines.Add(wpf);
                 // Markdig encodes ** as DelimiterCount==2; * as 1.
                 if (em.DelimiterCount >= 2) span.FontWeight = FontWeights.Bold;
@@ -678,7 +722,7 @@ internal static class MarkdownDiffRenderer
                 {
                     FontFamily = new FontFamily("Consolas"),
                     FontSize = 12,
-                    Background = CodeBg,
+                    Background = palette.CodeBg,
                 };
                 break;
 
@@ -693,7 +737,7 @@ internal static class MarkdownDiffRenderer
                     ToolTip = link.Url,
                 };
                 foreach (var child in link)
-                    foreach (var wpf in BuildInline(child, mode))
+                    foreach (var wpf in BuildInline(child, mode, palette))
                         hyper.Inlines.Add(wpf);
                 yield return hyper;
                 break;
@@ -732,12 +776,12 @@ internal static class MarkdownDiffRenderer
     /// tint plus a tooltip — the rendered text is honestly unchanged,
     /// but the metadata difference is visible enough to notice.
     /// </summary>
-    private static IEnumerable<WpfBlock> RenderReplace(DiffBlock oldBlock, DiffBlock newBlock)
+    private static IEnumerable<WpfBlock> RenderReplace(DiffBlock oldBlock, DiffBlock newBlock, Palette palette)
     {
         var oldTokens = TokenizeBlock(oldBlock);
         var newTokens = TokenizeBlock(newBlock);
         var ops = DiffTokens(oldTokens, newTokens);
-        var inlines = RenderTokenOps(ops).ToList();
+        var inlines = RenderTokenOps(ops, palette).ToList();
 
         switch (oldBlock.Kind)
         {
@@ -951,28 +995,26 @@ internal static class MarkdownDiffRenderer
 
     // ---------- token rendering ----------
 
-    private static IEnumerable<WpfInline> RenderTokenOps(IEnumerable<TokenOp> ops)
+    private static IEnumerable<WpfInline> RenderTokenOps(IEnumerable<TokenOp> ops, Palette palette)
     {
         foreach (var op in ops)
         {
             switch (op)
             {
                 case TokenEqual eq:
-                    yield return BuildTokenInline(eq.New, Mode.Normal, oldUrl: eq.Old.LinkUrl);
+                    yield return BuildTokenInline(eq.New, Mode.Normal, oldUrl: eq.Old.LinkUrl, palette);
                     break;
                 case TokenDelete del:
-                    yield return BuildTokenInline(del.Token, Mode.Deleted, oldUrl: null);
+                    yield return BuildTokenInline(del.Token, Mode.Deleted, oldUrl: null, palette);
                     break;
                 case TokenInsert ins:
-                    yield return BuildTokenInline(ins.Token, Mode.Inserted, oldUrl: null);
+                    yield return BuildTokenInline(ins.Token, Mode.Inserted, oldUrl: null, palette);
                     break;
             }
         }
     }
 
-    private static readonly Brush UrlChangedFg = new SolidColorBrush(Color.FromRgb(0xCC, 0x66, 0x00));
-
-    private static WpfInline BuildTokenInline(InlineToken t, Mode mode, string? oldUrl)
+    private static WpfInline BuildTokenInline(InlineToken t, Mode mode, string? oldUrl, Palette palette)
     {
         var run = new Run(t.Text);
 
@@ -992,18 +1034,18 @@ internal static class MarkdownDiffRenderer
         // from surrounding prose.
         if (mode == Mode.Deleted)
         {
-            run.Background = DeletedBg;
-            run.Foreground = DeletedFg;
+            run.Background = palette.DeletedBg;
+            run.Foreground = palette.DeletedFg;
             run.TextDecorations = TextDecorations.Strikethrough;
         }
         else if (mode == Mode.Inserted)
         {
-            run.Background = InsertedBg;
-            run.Foreground = InsertedFg;
+            run.Background = palette.InsertedBg;
+            run.Foreground = palette.InsertedFg;
         }
         else if (isCode)
         {
-            run.Background = CodeBg;
+            run.Background = palette.CodeBg;
         }
 
         if (t.LinkUrl is null) return run;
@@ -1015,7 +1057,7 @@ internal static class MarkdownDiffRenderer
             // Tint the link orange so URL-only changes are visible at a
             // glance, not buried in a tooltip. Honest disclosure that
             // something changed even though the rendered text didn't.
-            hyper.Foreground = UrlChangedFg;
+            hyper.Foreground = palette.UrlChangedFg;
             hyper.ToolTip = $"URL changed.\nNow: {t.LinkUrl}\nWas: {oldUrl}";
         }
         else

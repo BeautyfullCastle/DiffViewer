@@ -454,7 +454,8 @@ public sealed partial class DiffPaneViewModel : ObservableObject, IDisposable
                 TabWidth = s.TabWidth;
                 ShowLineNumbers = s.ShowLineNumbers;
                 WordWrap = s.WordWrap;
-                CurrentColorScheme = DiffColorScheme.From(s.ColorScheme);
+                AppTheme = s.Theme;
+                CurrentColorScheme = DiffColorScheme.From(s.ColorScheme).ForTheme(AppTheme);
             }
             finally { _suppressSettingsWrite = false; }
 
@@ -469,6 +470,9 @@ public sealed partial class DiffPaneViewModel : ObservableObject, IDisposable
     /// </summary>
     public DiffColorScheme CurrentColorScheme { get; private set; } = DiffColorScheme.Classic;
 
+    /// <summary>Application theme used by the diff rendering surfaces.</summary>
+    public AppTheme AppTheme { get; private set; } = DiffViewer.Models.AppTheme.Light;
+
     /// <summary>
     /// Raised on the UI thread after <see cref="CurrentColorScheme"/> has
     /// been swapped. The view rebuilds its background renderers and
@@ -478,10 +482,28 @@ public sealed partial class DiffPaneViewModel : ObservableObject, IDisposable
 
     private void OnSettingsChanged(object? sender, SettingsChangedEventArgs e)
     {
-        if (!Equals(e.Previous.ColorScheme, e.Current.ColorScheme))
+        bool themeChanged = e.Previous.Theme != e.Current.Theme;
+        bool colorSchemeChanged = !Equals(e.Previous.ColorScheme, e.Current.ColorScheme);
+        if (themeChanged)
         {
-            CurrentColorScheme = DiffColorScheme.From(e.Current.ColorScheme);
+            AppTheme = e.Current.Theme;
+            OnPropertyChanged(nameof(AppTheme));
+        }
+        if (themeChanged || colorSchemeChanged)
+        {
+            CurrentColorScheme = DiffColorScheme.From(e.Current.ColorScheme).ForTheme(e.Current.Theme);
             ColorSchemeChanged?.Invoke(this, EventArgs.Empty);
+        }
+        if (themeChanged && MarkdownDiff is not null)
+        {
+            try
+            {
+                MarkdownDiff = new MarkdownDiffViewModel(_cachedLeftText, _cachedRightText, e.Current.Theme);
+            }
+            catch
+            {
+                MarkdownDiff = null;
+            }
         }
 
         // Editor-appearance fields: push from settings into the
@@ -762,7 +784,7 @@ public sealed partial class DiffPaneViewModel : ObservableObject, IDisposable
                 {
                     try
                     {
-                        MarkdownDiff = new MarkdownDiffViewModel(left, right);
+                        MarkdownDiff = new MarkdownDiffViewModel(left, right, AppTheme);
                     }
                     catch
                     {

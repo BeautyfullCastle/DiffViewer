@@ -19,12 +19,12 @@
                       ViewportUnits="Absolute">
             <DrawingBrush.Drawing>
                 <DrawingGroup>
-                    <GeometryDrawing Brush="#F0F0F0">
+                    <GeometryDrawing Brush="{DynamicResource HoverBrush}">
                         <GeometryDrawing.Geometry>
                             <RectangleGeometry Rect="0,0,16,16"/>
                         </GeometryDrawing.Geometry>
                     </GeometryDrawing>
-                    <GeometryDrawing Brush="#D0D0D0">
+                    <GeometryDrawing Brush="{DynamicResource PressedBrush}">
                         <GeometryDrawing.Geometry>
                             <GeometryGroup>
                                 <RectangleGeometry Rect="0,0,8,8"/>
@@ -46,14 +46,14 @@
 
         <!-- Header strip: per-side dimensions + byte size + delta. -->
         <Border Grid.Row="0"
-                Background="#F8F8F8"
-                BorderBrush="#DDD"
+                Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource DividerBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="12,6">
             <TextBlock Text="{Binding DimensionsSummary}"
                        FontFamily="Consolas"
                        FontSize="12"
-                       Foreground="#333"/>
+                       Foreground="{DynamicResource TextBrush}"/>
         </Border>
 
         <!-- Image canvas (checkerboard background). Either three
@@ -87,7 +87,7 @@
                                Source="{Binding LeftImage}"
                                Stretch="Uniform"
                                Margin="4"/>
-                        <Border Grid.Column="1" Background="#DDD"/>
+                        <Border Grid.Column="1" Background="{DynamicResource DividerBrush}"/>
                         <Image Grid.Column="2"
                                Source="{Binding RightImage}"
                                Stretch="Uniform"
@@ -134,8 +134,8 @@
              opacity. SideBySide gets nothing. Hidden entirely for
              single-sided changes since neither slider does anything. -->
         <Border Grid.Row="2"
-                Background="#F8F8F8"
-                BorderBrush="#DDD"
+                Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource DividerBrush}"
                 BorderThickness="0,1,0,0"
                 Padding="12,6"
                 Visibility="{Binding HasBothImages, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}">

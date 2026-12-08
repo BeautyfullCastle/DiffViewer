@@ -6,7 +6,8 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              d:DataContext="{d:DesignInstance Type=vm:MarkdownDiffViewModel}"
              mc:Ignorable="d"
-             Background="White">
+             Background="{DynamicResource EditorBackgroundBrush}"
+             Foreground="{DynamicResource EditorForegroundBrush}">
 
     <!-- Single FlowDocumentScrollViewer host. The diff colors live on
          the FlowDocument blocks/runs themselves (see
@@ -16,5 +17,6 @@
                               IsToolBarVisible="False"
                               HorizontalScrollBarVisibility="Auto"
                               VerticalScrollBarVisibility="Auto"
-                              Background="White"/>
+                              Background="{DynamicResource EditorBackgroundBrush}"
+                              Foreground="{DynamicResource EditorForegroundBrush}"/>
 </UserControl>

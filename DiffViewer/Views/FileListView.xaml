@@ -7,34 +7,9 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              d:DataContext="{d:DesignInstance Type=vm:FileListViewModel}"
              mc:Ignorable="d"
-             Background="White">
+             Background="{DynamicResource SurfaceBrush}">
 
     <UserControl.Resources>
-        <SolidColorBrush x:Key="HeaderFgBrush"  Color="#424242"/>
-        <SolidColorBrush x:Key="SectionBgBrush" Color="#F5F5F5"/>
-        <SolidColorBrush x:Key="DimFgBrush"     Color="#909090"/>
-        <SolidColorBrush x:Key="BadgeBgBrush"   Color="#E8E8E8"/>
-
-        <!-- Viewed-indicator chrome (issue #3 polish). Deep teal reads
-             distinctly against the white row background and the grey
-             section header band without colliding with any of the
-             existing palette swatches. -->
-        <!-- Viewed-checkbox chrome. Uses the app's existing Fluent
-             blue (#0078D4) — the same accent the diff toolbar's
-             active-toggle borders use, and the same blue as the
-             hunk-bar viewport. Hover darkens to #106EBE. Picked
-             over teal (which had been borrowed from the design
-             mockup) because (a) the app's UI accent is already
-             this blue everywhere and a viewed checkbox is just
-             another action toggle, and (b) the teal #0F766E we
-             previously used sat dangerously close to #138672
-             which is `RefAccentRight` — the semantic colour for
-             the diff's right side. Reusing a side-semantic colour
-             for a non-side concern would be misleading. -->
-        <SolidColorBrush x:Key="ViewedAccentBrush"       Color="#0078D4"/>
-        <SolidColorBrush x:Key="ViewedAccentHoverBrush"  Color="#106EBE"/>
-        <SolidColorBrush x:Key="ViewedBorderBrush"       Color="#BBBBBB"/>
-
         <!-- Custom CheckBox chrome for the per-row "viewed" toggle.
              Default WPF chrome reads as dated next to the lean section
              chrome; this template paints a 14x14 rounded square with a
@@ -53,7 +28,7 @@
                         <Border x:Name="Box"
                                 Width="14" Height="14"
                                 CornerRadius="2"
-                                BorderBrush="{StaticResource ViewedBorderBrush}"
+                                BorderBrush="{DynamicResource BorderBrushDim}"
                                 BorderThickness="1.2"
                                 Background="Transparent"
                                 SnapsToDevicePixels="True">
@@ -71,13 +46,13 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Box" Property="BorderBrush"
-                                        Value="{StaticResource ViewedAccentBrush}"/>
+                                        Value="{DynamicResource AccentBrush}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Box" Property="Background"
-                                        Value="{StaticResource ViewedAccentBrush}"/>
+                                        Value="{DynamicResource AccentBrush}"/>
                                 <Setter TargetName="Box" Property="BorderBrush"
-                                        Value="{StaticResource ViewedAccentBrush}"/>
+                                        Value="{DynamicResource AccentBrush}"/>
                                 <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
                             </Trigger>
                             <MultiTrigger>
@@ -86,9 +61,9 @@
                                     <Condition Property="IsMouseOver" Value="True"/>
                                 </MultiTrigger.Conditions>
                                 <Setter TargetName="Box" Property="Background"
-                                        Value="{StaticResource ViewedAccentHoverBrush}"/>
+                                        Value="{DynamicResource AccentHoverBrush}"/>
                                 <Setter TargetName="Box" Property="BorderBrush"
-                                        Value="{StaticResource ViewedAccentHoverBrush}"/>
+                                        Value="{DynamicResource AccentHoverBrush}"/>
                             </MultiTrigger>
                             <!-- High-contrast variant for rows whose
                                  TreeViewItem is currently selected AND
@@ -227,7 +202,7 @@
                 </Grid.ColumnDefinitions>
 
                 <Border Grid.Column="0"
-                        Background="{StaticResource BadgeBgBrush}"
+                        Background="{DynamicResource BadgeBrush}"
                         CornerRadius="3"
                         Padding="4,1"
                         Margin="0,0,6,0"
@@ -246,7 +221,7 @@
                         <Style TargetType="TextBlock">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsDimmed}" Value="True">
-                                    <Setter Property="Foreground" Value="{StaticResource DimFgBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
                                 </DataTrigger>
                                 <!-- Active selection (file list focused →
                                      row paints the system highlight blue):
@@ -273,7 +248,7 @@
                     </TextBlock.Style>
                     <Run Text="{Binding DisplayPath, Mode=OneWay}"/><Run x:Name="RenameDescriptorRun"
                                                                         Text="{Binding RenameDescriptor, Mode=OneWay}"
-                                                                        Foreground="{StaticResource DimFgBrush}"/>
+                                                                        Foreground="{DynamicResource MutedTextBrush}"/>
                 </TextBlock>
 
                 <!-- GitHub-PR-review-style viewed checkbox (issue #3,
@@ -324,7 +299,7 @@
                                   DataType="{x:Type vm:DirectoryNodeViewModel}"
                                   ItemsSource="{Binding Children}">
             <TextBlock Text="{Binding Label}"
-                       Foreground="{StaticResource HeaderFgBrush}"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
                        FontWeight="SemiBold"/>
         </HierarchicalDataTemplate>
     </UserControl.Resources>
@@ -337,8 +312,8 @@
              (the handler is wired in code-behind). Hide-viewed composes
              with the filter as AND. -->
         <Border DockPanel.Dock="Top"
-                Background="{StaticResource SectionBgBrush}"
-                BorderBrush="#DDDDDD"
+                Background="{DynamicResource SectionBrush}"
+                BorderBrush="{DynamicResource DividerBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="6">
             <Grid>
@@ -362,7 +337,7 @@
                     <TextBlock IsHitTestVisible="False"
                                VerticalAlignment="Center"
                                Margin="6,0,0,0"
-                               Foreground="{StaticResource DimFgBrush}"
+                               Foreground="{DynamicResource MutedTextBrush}"
                                FontStyle="Italic"
                                Text="Filter files…  Ctrl+/">
                         <TextBlock.Style>
@@ -400,7 +375,7 @@
                                                 <Path x:Name="ClearGlyph"
                                                       Stretch="Uniform"
                                                       Margin="4"
-                                                      Stroke="{StaticResource DimFgBrush}"
+                                                      Stroke="{DynamicResource MutedTextBrush}"
                                                       StrokeThickness="1.4"
                                                       StrokeStartLineCap="Round"
                                                       StrokeEndLineCap="Round"
@@ -408,8 +383,8 @@
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="ClearBg" Property="Background" Value="#E0E0E0"/>
-                                                    <Setter TargetName="ClearGlyph" Property="Stroke" Value="{StaticResource HeaderFgBrush}"/>
+                                                    <Setter TargetName="ClearBg" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                    <Setter TargetName="ClearGlyph" Property="Stroke" Value="{DynamicResource SecondaryTextBrush}"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -436,8 +411,8 @@
 
         <!-- Display-mode toggle bar -->
         <Border DockPanel.Dock="Top"
-                Background="{StaticResource SectionBgBrush}"
-                BorderBrush="#DDDDDD"
+                Background="{DynamicResource SectionBrush}"
+                BorderBrush="{DynamicResource DividerBrush}"
                 BorderThickness="0,0,0,1"
                 Padding="6">
             <StackPanel Orientation="Horizontal">
@@ -502,7 +477,7 @@
                         <TextBlock>
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="{StaticResource HeaderFgBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
                                     <Style.Triggers>
                                         <MultiDataTrigger>
                                             <MultiDataTrigger.Conditions>
@@ -527,7 +502,7 @@
                                    FontWeight="SemiBold">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="{StaticResource HeaderFgBrush}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
                                     <Style.Triggers>
                                         <MultiDataTrigger>
                                             <MultiDataTrigger.Conditions>

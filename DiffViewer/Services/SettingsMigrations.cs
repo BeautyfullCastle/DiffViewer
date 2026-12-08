@@ -95,6 +95,7 @@ internal static class SettingsMigrations
                 7 => MigrateV7ToV8, // adds skippedUpdateVersion (nullable string, default null)
                 8 => MigrateV8ToV9, // adds preferMarkdownRendered (bool, default true)
                 9 => MigrateV9ToV10, // adds pullRequestAutoRefresh + pullRequestPollIntervalSeconds (both defaultable)
+                10 => MigrateV10ToV11, // adds theme, defaulting to Light
                 _ => throw new InvalidOperationException($"No migration registered from version {v} to {v + 1}."),
             };
             current = step(current);
@@ -195,4 +196,7 @@ internal static class SettingsMigrations
     /// <see cref="AppSettings.PullRequestPollIntervalSecondsDefault"/>.
     /// </summary>
     private static JsonObject MigrateV9ToV10(JsonObject obj) => obj;
+
+    /// <summary>v11 adds the optional application theme, defaulting old files to Light.</summary>
+    private static JsonObject MigrateV10ToV11(JsonObject obj) => obj;
 }

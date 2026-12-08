@@ -71,4 +71,43 @@ public class DiffColorSchemeTests
         ((SolidColorBrush)scheme.RemovedLineBackground).Color.Should().Be(Color.FromRgb(0xAB, 0xCD, 0xEF));
         scheme.ModifiedLineBackground.Should().Be(DiffColorScheme.Classic.ModifiedLineBackground);
     }
+
+    [Fact]
+    public void ForTheme_Light_PreservesConfiguredBrushes()
+    {
+        var scheme = DiffColorScheme.From(ColorSchemeChoice.Preset(ColorSchemePresetName.GitHub));
+
+        scheme.ForTheme(AppTheme.Light).Should().BeSameAs(scheme);
+    }
+
+    [Fact]
+    public void ForTheme_Dark_UsesDarkHuePreservingColors()
+    {
+        var scheme = DiffColorScheme.From(ColorSchemeChoice.Preset(ColorSchemePresetName.GitHub));
+
+        var darkScheme = scheme.ForTheme(AppTheme.Dark);
+
+        Color addedLine = ((SolidColorBrush)darkScheme.AddedLineBackground).Color;
+        Color removedLine = ((SolidColorBrush)darkScheme.RemovedLineBackground).Color;
+        Color addedSpan = ((SolidColorBrush)darkScheme.AddedIntraLineBackground).Color;
+
+        addedLine.A.Should().Be(((SolidColorBrush)scheme.AddedLineBackground).Color.A);
+        addedLine.Should().NotBe(removedLine);
+        addedSpan.Should().NotBe(addedLine);
+        ((SolidColorBrush)darkScheme.AddedIntraLineBackground).Color.A.Should()
+            .Be(((SolidColorBrush)scheme.AddedIntraLineBackground).Color.A);
+    }
+
+    [Fact]
+    public void ForTheme_Dark_PreservesCustomColorAlpha()
+    {
+        var scheme = DiffColorScheme.From(ColorSchemeChoice.Custom(
+            new ColorSchemeColors("#40112233", "#80445566", "#A0778899", "#60334455", "#20446688")));
+
+        var darkScheme = scheme.ForTheme(AppTheme.Dark);
+
+        ((SolidColorBrush)darkScheme.AddedLineBackground).Color.A.Should().Be(0x40);
+        ((SolidColorBrush)darkScheme.RemovedLineBackground).Color.A.Should().Be(0x80);
+        ((SolidColorBrush)darkScheme.AddedIntraLineBackground).Color.A.Should().Be(0x60);
+    }
 }

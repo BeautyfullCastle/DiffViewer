@@ -7,6 +7,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
         mc:Ignorable="d"
+        Background="{DynamicResource SurfaceBrush}"
+        Foreground="{DynamicResource TextBrush}"
         Title="DiffViewer settings"
         Width="640" Height="780"
         WindowStartupLocation="CenterOwner"
@@ -31,7 +33,7 @@
     <DockPanel Margin="14">
 
         <!-- Footer -->
-        <Border DockPanel.Dock="Bottom" BorderBrush="#DDD" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,12,0,0">
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,12,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -49,7 +51,7 @@
         </Border>
 
         <!-- Status line -->
-        <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" FontStyle="Italic" Foreground="#666"
+        <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" FontStyle="Italic" Foreground="{DynamicResource SecondaryTextBrush}"
                    Text="{Binding StatusMessage}"/>
 
         <!-- Body -->
@@ -66,7 +68,7 @@
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition/><RowDefinition/><RowDefinition/>
-                        <RowDefinition/><RowDefinition/><RowDefinition/>
+                        <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="Font family"/>
@@ -90,8 +92,8 @@
                             <GroupStyle>
                                 <GroupStyle.HeaderTemplate>
                                     <DataTemplate>
-                                        <Border BorderBrush="#DDD" BorderThickness="0,0,0,1" Padding="2,4,2,3" Margin="0,2,0,0">
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#666" FontSize="11"/>
+                                        <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="2,4,2,3" Margin="0,2,0,0">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"/>
                                         </Border>
                                     </DataTemplate>
                                 </GroupStyle.HeaderTemplate>
@@ -106,7 +108,7 @@
                                  LostFocus="OnTextOrNumericLostFocus" KeyDown="OnTextOrNumericKeyDown"
                                  PreviewTextInput="OnDecimalTextInput"
                                  DataObject.Pasting="OnDecimalPasting"/>
-                        <TextBlock Text=" pt (6 – 72)" Margin="6,4,0,0" Foreground="#666"/>
+                        <TextBlock Text=" pt (6 – 72)" Margin="6,4,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
                     </StackPanel>
 
                     <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="Tab width"/>
@@ -116,7 +118,7 @@
                                  LostFocus="OnTextOrNumericLostFocus" KeyDown="OnTextOrNumericKeyDown"
                                  PreviewTextInput="OnIntegerTextInput"
                                  DataObject.Pasting="OnIntegerPasting"/>
-                        <TextBlock Text=" spaces (1 – 16)" Margin="6,4,0,0" Foreground="#666"/>
+                        <TextBlock Text=" spaces (1 – 16)" Margin="6,4,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
                     </StackPanel>
 
                     <TextBlock Grid.Row="3" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="Show line numbers"/>
@@ -130,10 +132,14 @@
                         <ComboBox Width="220" ItemsSource="{Binding ColorSchemePresets}"
                                   SelectedItem="{Binding SelectedColorPreset}"
                                   IsEnabled="{Binding IsCustomColorScheme, Converter={x:Static vm:InverseBoolConverter.Instance}}"/>
-                        <TextBlock Margin="10,4,0,0" Foreground="#888" FontStyle="Italic"
+                        <TextBlock Margin="10,4,0,0" Foreground="{DynamicResource MutedTextBrush}" FontStyle="Italic"
                                    Visibility="{Binding IsCustomColorScheme, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}"
                                    Text="Custom (edit settings.json)"/>
                     </StackPanel>
+
+                    <TextBlock Grid.Row="6" Grid.Column="0" Style="{StaticResource FieldLabel}" Text="Application theme"/>
+                    <ComboBox Grid.Row="6" Grid.Column="1" Margin="0,4"
+                              ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding Theme}"/>
                 </Grid>
 
                 <!-- External editor -->
@@ -176,7 +182,7 @@
                                  LostFocus="OnTextOrNumericLostFocus" KeyDown="OnTextOrNumericKeyDown"
                                  PreviewTextInput="OnIntegerTextInput"
                                  DataObject.Pasting="OnIntegerPasting"/>
-                        <TextBlock Text=" MB (1 – 2048)" Margin="6,4,0,0" Foreground="#666"/>
+                        <TextBlock Text=" MB (1 – 2048)" Margin="6,4,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
                     </StackPanel>
                 </Grid>
 
@@ -191,8 +197,8 @@
                 <!-- Pull-request review -->
                 <TextBlock Text="Pull-request review" Style="{StaticResource SectionHeader}"/>
 
-                <TextBlock Text="Repo roots" Margin="0,4,0,2" Foreground="#666"/>
-                <TextBlock Margin="0,0,0,4" Foreground="#888" TextWrapping="Wrap" FontStyle="Italic">
+                <TextBlock Text="Repo roots" Margin="0,4,0,2" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Margin="0,0,0,4" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" FontStyle="Italic">
                     DiffViewer scans each root's immediate subdirectories for a local clone
                     matching a PR URL's owner/repo. Pick the parent folder where you keep your
                     clones (e.g. C:\Repos).
@@ -219,8 +225,8 @@
                     </StackPanel>
                 </Grid>
 
-                <TextBlock Text="Default clone destination" Margin="0,10,0,2" Foreground="#666"/>
-                <TextBlock Margin="0,0,0,4" Foreground="#888" TextWrapping="Wrap" FontStyle="Italic">
+                <TextBlock Text="Default clone destination" Margin="0,10,0,2" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Margin="0,0,0,4" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" FontStyle="Italic">
                     Optional. When DiffViewer offers to clone a missing repo for you, the
                     destination picker is pre-filled with this folder. Leave empty to be
                     prompted each time.
@@ -240,8 +246,8 @@
                             IsEnabled="{Binding HasDefaultCloneDestination}"/>
                 </Grid>
 
-                <TextBlock Text="Remembered clones" Margin="0,10,0,2" Foreground="#666"/>
-                <TextBlock Margin="0,0,0,4" Foreground="#888" TextWrapping="Wrap" FontStyle="Italic">
+                <TextBlock Text="Remembered clones" Margin="0,10,0,2" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Margin="0,0,0,4" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" FontStyle="Italic">
                     Explicit mappings DiffViewer recorded when you pointed it at a clone outside
                     your repo roots. "Forget" clears the entry — you'll be prompted again the
                     next time you open a PR from that repo.
@@ -249,7 +255,7 @@
                 <ItemsControl ItemsSource="{Binding RepoUrlMappings}" Margin="0,2,0,0">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border BorderBrush="#DDD" BorderThickness="0,0,0,1" Padding="0,4">
+                            <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="0,4">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -257,7 +263,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
                                         <TextBlock Text="{Binding DisplayKey}" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{Binding Path}" Foreground="#666" FontSize="11"
+                                        <TextBlock Text="{Binding Path}" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"
                                                    TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
                                     <Button Grid.Column="1" Content="Forget" Padding="10,3" VerticalAlignment="Center"
@@ -269,14 +275,14 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Margin="0,4,0,0" FontStyle="Italic" Foreground="#888"
+                <TextBlock Margin="0,4,0,0" FontStyle="Italic" Foreground="{DynamicResource MutedTextBrush}"
                            Visibility="{Binding RepoUrlMappings.Count,
                                                 Converter={x:Static vm:ZeroToVisibleConverter.Instance}}"
                            Text="No remembered clones yet."/>
 
                 <!-- Updates (added in v7) -->
                 <TextBlock Text="Updates" Style="{StaticResource SectionHeader}"/>
-                <TextBlock Margin="0,0,0,6" Foreground="#666" TextWrapping="Wrap" FontStyle="Italic">
+                <TextBlock Margin="0,0,0,6" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" FontStyle="Italic">
                     DiffViewer can check GitHub Releases for a newer version. The check
                     only runs when launched from a Velopack-installed copy; portable
                     builds ignore these settings.
@@ -296,7 +302,7 @@
                     <TextBlock Grid.Row="0" Grid.Column="1" Margin="0,4"
                                VerticalAlignment="Center"
                                FontFamily="Consolas"
-                               Foreground="#333"
+                               Foreground="{DynamicResource TextBrush}"
                                Text="{Binding CurrentVersion, Mode=OneTime}"/>
 
                     <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource FieldLabel}"
@@ -330,7 +336,7 @@
 
                 <!-- Pull requests (added in v10) -->
                 <TextBlock Text="Pull requests" Style="{StaticResource SectionHeader}"/>
-                <TextBlock Margin="0,0,0,6" Foreground="#666" TextWrapping="Wrap" FontStyle="Italic">
+                <TextBlock Margin="0,0,0,6" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" FontStyle="Italic">
                     When DiffViewer is showing a GitHub pull request, it can poll
                     GitHub for head/base SHA changes and auto-rebuild the diff.
                     F5 always forces an immediate poll.

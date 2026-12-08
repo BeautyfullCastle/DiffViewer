@@ -201,7 +201,7 @@ public sealed class HunkOverviewBar : FrameworkElement
             hunks, leftTotal, rightTotal, ActualWidth, ActualHeight, ColumnWidth);
 
         // Outline pen for the active hunk. Reused per-layout below.
-        var activePen = new Pen(Brushes.Black, 1.0);
+        var activePen = new Pen(TryFindResource("EditorForegroundBrush") as Brush ?? Brushes.Black, 1.0);
         if (activePen.CanFreeze) activePen.Freeze();
 
         for (int i = 0; i < layouts.Count; i++)

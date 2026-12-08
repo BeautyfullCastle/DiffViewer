@@ -147,6 +147,19 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ThemeChange_SavesImmediatelyAndLoadsFromSettings()
+    {
+        var vm = NewVm();
+
+        vm.Theme.Should().Be(AppTheme.Light);
+        vm.Theme = AppTheme.Dark;
+        _service.Current.Theme.Should().Be(AppTheme.Dark);
+
+        var reloaded = NewVm();
+        reloaded.Theme.Should().Be(AppTheme.Dark);
+    }
+
+    [Fact]
     public void ColorPreset_PersistsImmediatelyWhenNoDispatcher()
     {
         var vm = NewVm();

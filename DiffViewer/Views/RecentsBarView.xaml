@@ -12,8 +12,8 @@
     </UserControl.Resources>
 
     <Border Padding="6,4"
-            Background="#F5F5F5"
-            BorderBrush="#DDDDDD"
+            Background="{DynamicResource SectionBrush}"
+            BorderBrush="{DynamicResource DividerBrush}"
             BorderThickness="0,0,0,1">
         <Grid>
             <Grid.ColumnDefinitions>
@@ -36,7 +36,7 @@
                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
                             <TextBlock Text="{Binding Subtitle}"
                                        FontSize="10"
-                                       Foreground="#888888"
+                                       Foreground="{DynamicResource MutedTextBrush}"
                                        TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                     </DataTemplate>

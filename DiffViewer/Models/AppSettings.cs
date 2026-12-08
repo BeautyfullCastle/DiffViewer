@@ -16,7 +16,7 @@ namespace DiffViewer.Models;
 public sealed record AppSettings
 {
     /// <summary>Current schema version; bump every time the shape changes.</summary>
-    public const int CurrentSchemaVersion = 10;
+    public const int CurrentSchemaVersion = 11;
 
     // ---- Polling defaults for IPullRequestWatcher (added in v10) ----
     /// <summary>
@@ -43,6 +43,9 @@ public sealed record AppSettings
     public const int PullRequestPollIntervalSecondsDefault = 300;
 
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
+
+    /// <summary>Application chrome theme. Existing settings use Light by default.</summary>
+    public AppTheme Theme { get; init; } = AppTheme.Light;
 
     // ---- Main-window geometry (added in v2) ----
     /// <summary>
@@ -204,6 +207,13 @@ public sealed record AppSettings
     /// </summary>
     public int PullRequestPollIntervalSeconds { get; init; }
         = PullRequestPollIntervalSecondsDefault;
+}
+
+/// <summary>Theme used by application windows.</summary>
+public enum AppTheme
+{
+    Light,
+    Dark,
 }
 
 /// <summary>

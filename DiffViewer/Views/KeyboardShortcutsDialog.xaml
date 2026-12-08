@@ -5,6 +5,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
+        Foreground="{DynamicResource TextBrush}"
         Title="Keyboard shortcuts"
         SizeToContent="Height"
         Width="560"
@@ -12,14 +13,8 @@
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="White"
+        Background="{DynamicResource SurfaceBrush}"
         PreviewKeyDown="OnPreviewKeyDown">
-
-    <Window.Resources>
-        <SolidColorBrush x:Key="GroupHeaderFg" Color="#222222"/>
-        <SolidColorBrush x:Key="GestureFg"     Color="#1A4480"/>
-        <SolidColorBrush x:Key="ContextNoteFg" Color="#666666"/>
-    </Window.Resources>
 
     <DockPanel Margin="20">
         <Button DockPanel.Dock="Bottom"
@@ -42,7 +37,7 @@
                             <TextBlock Text="{Binding Name}"
                                        FontWeight="SemiBold"
                                        FontSize="14"
-                                       Foreground="{StaticResource GroupHeaderFg}"
+                                       Foreground="{DynamicResource TextBrush}"
                                        Margin="0,0,0,6"/>
 
                             <ItemsControl ItemsSource="{Binding Entries}">
@@ -57,14 +52,14 @@
                                             <TextBlock Grid.Column="0"
                                                        Text="{Binding Gesture}"
                                                        FontFamily="Consolas"
-                                                       Foreground="{StaticResource GestureFg}"
+                                                       Foreground="{DynamicResource LinkBrush}"
                                                        VerticalAlignment="Top"/>
 
                                             <TextBlock Grid.Column="1"
                                                        TextWrapping="Wrap"
                                                        VerticalAlignment="Top">
                                                 <Run Text="{Binding Description, Mode=OneWay}"/><Run Text="{Binding ContextNote, Mode=OneWay, StringFormat=' ({0})', TargetNullValue=''}"
-                                                     Foreground="{StaticResource ContextNoteFg}"
+                                                     Foreground="{DynamicResource MutedTextBrush}"
                                                      FontStyle="Italic"/>
                                             </TextBlock>
                                         </Grid>

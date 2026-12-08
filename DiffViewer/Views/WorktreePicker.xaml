@@ -21,7 +21,7 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#E8F0FE"/>
+                    <Setter Property="Background" Value="{DynamicResource SelectedBrush}"/>
                 </Trigger>
                 <!-- A pruned worktree is listed so the user understands
                      what git still knows about, but it cannot be opened. -->
@@ -41,8 +41,8 @@
            AllowsTransparency="True"
            PopupAnimation="Fade"
            Opened="OnPopupOpened">
-        <Border Background="White"
-                BorderBrush="#BBB"
+        <Border Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrushDim}"
                 BorderThickness="1"
                 Padding="10"
                 MinWidth="360"
@@ -66,7 +66,7 @@
 
                 <TextBlock Grid.Row="0"
                            Text="Loading…"
-                           Foreground="#888"
+                           Foreground="{DynamicResource MutedTextBrush}"
                            Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}"/>
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
@@ -81,22 +81,22 @@
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
                                             <TextBlock Text="main"
-                                                       Foreground="#666" Margin="8,0,0,0"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" Margin="8,0,0,0"
                                                        Visibility="{Binding IsMain, Converter={StaticResource BoolToVisibility}}"/>
                                             <TextBlock Text="current"
-                                                       Foreground="#1A7F37" Margin="8,0,0,0"
+                                                       Foreground="{DynamicResource SuccessTextBrush}" Margin="8,0,0,0"
                                                        Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVisibility}}"/>
                                             <TextBlock Text="locked"
-                                                       Foreground="#9A6700" Margin="8,0,0,0"
+                                                       Foreground="{DynamicResource WarningTextBrush}" Margin="8,0,0,0"
                                                        Visibility="{Binding IsLocked, Converter={StaticResource BoolToVisibility}}"/>
                                             <TextBlock Text="missing"
-                                                       Foreground="DarkRed" Margin="8,0,0,0"
+                                                       Foreground="{DynamicResource ErrorTextBrush}" Margin="8,0,0,0"
                                                        Visibility="{Binding IsMissing, Converter={StaticResource BoolToVisibility}}"/>
                                         </StackPanel>
                                         <TextBlock Text="{Binding HeadFriendlyName}"
-                                                   Foreground="#555" FontSize="11"/>
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11"/>
                                         <TextBlock Text="{Binding WorkingDirectory}"
-                                                   Foreground="#888" FontSize="11"
+                                                   Foreground="{DynamicResource MutedTextBrush}" FontSize="11"
                                                    TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
                                 </Button>
@@ -112,7 +112,7 @@
                      "Loading…" asserting an answer we don't have yet. -->
                 <TextBlock Grid.Row="2"
                            Margin="0,4,0,0"
-                           Foreground="#999"
+                           Foreground="{DynamicResource MutedTextBrush}"
                            FontStyle="Italic"
                            TextWrapping="Wrap"
                            Text="This repository has no other worktrees. Create one with `git worktree add`."

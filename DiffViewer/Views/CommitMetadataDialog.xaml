@@ -6,6 +6,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         d:DataContext="{d:DesignInstance Type=vm:CommitMetadataDialogViewModel}"
         mc:Ignorable="d"
+        Foreground="{DynamicResource TextBrush}"
         Title="Commit details"
         SizeToContent="Height"
         Width="640"
@@ -14,27 +15,12 @@
         ResizeMode="CanResize"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Background="White"
+        Background="{DynamicResource SurfaceBrush}"
         PreviewKeyDown="OnPreviewKeyDown">
 
     <Window.Resources>
-        <SolidColorBrush x:Key="LabelFgBrush"   Color="#666666"/>
-        <SolidColorBrush x:Key="ValueFgBrush"   Color="#222222"/>
-        <SolidColorBrush x:Key="DimFgBrush"     Color="#888888"/>
-        <SolidColorBrush x:Key="BadgeBgBrush"   Color="#E8E8E8"/>
-        <SolidColorBrush x:Key="BodyBgBrush"    Color="#FAFAFA"/>
-        <SolidColorBrush x:Key="BorderBrushDim" Color="#DDDDDD"/>
-
-        <!-- Friendly-name ref badge (side-tinted to match the row). -->
-        <SolidColorBrush x:Key="RefAccentLeft"     Color="#3F6FD8"/>
-        <SolidColorBrush x:Key="RefAccentRight"    Color="#138672"/>
-        <SolidColorBrush x:Key="RefBgLeft"         Color="#3F6FD8" Opacity="0.10"/>
-        <SolidColorBrush x:Key="RefBorderLeft"     Color="#3F6FD8" Opacity="0.35"/>
-        <SolidColorBrush x:Key="RefBgRight"        Color="#138672" Opacity="0.10"/>
-        <SolidColorBrush x:Key="RefBorderRight"    Color="#138672" Opacity="0.35"/>
-
         <Style x:Key="LabelStyle" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource LabelFgBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
             <Setter Property="FontSize"   Value="11"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Margin" Value="0,0,12,0"/>
@@ -59,13 +45,13 @@
                            FontFamily="Consolas"
                            FontWeight="SemiBold"
                            FontSize="10"
-                           Foreground="{StaticResource DimFgBrush}"
+                           Foreground="{DynamicResource MutedTextBrush}"
                            VerticalAlignment="Center"/>
             </StackPanel>
             <TextBlock Text="{Binding Subject}"
                        FontSize="17"
                        FontWeight="SemiBold"
-                       Foreground="{StaticResource ValueFgBrush}"
+                       Foreground="{DynamicResource TextBrush}"
                        TextWrapping="Wrap"
                        Margin="0,0,0,14"/>
 
@@ -86,7 +72,7 @@
                            Style="{StaticResource LabelStyle}"/>
                 <TextBlock Grid.Row="0" Grid.Column="1"
                            Text="{Binding AuthorDisplay}"
-                           Foreground="{StaticResource ValueFgBrush}"
+                           Foreground="{DynamicResource TextBrush}"
                            FontSize="12"
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"
@@ -102,10 +88,10 @@
                     <TextBlock Text="{Binding AbsoluteDate}"
                                FontFamily="Consolas"
                                FontSize="12"
-                               Foreground="{StaticResource ValueFgBrush}"/>
+                               Foreground="{DynamicResource TextBrush}"/>
                     <TextBlock Text="{Binding RelativeDate, StringFormat='  ({0})'}"
                                FontSize="12"
-                               Foreground="{StaticResource DimFgBrush}"/>
+                               Foreground="{DynamicResource MutedTextBrush}"/>
                 </StackPanel>
 
                 <TextBlock Grid.Row="2" Grid.Column="0"
@@ -126,15 +112,15 @@
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Setter Property="Visibility" Value="Visible"/>
-                                <Setter Property="Background" Value="{StaticResource RefBgLeft}"/>
-                                <Setter Property="BorderBrush" Value="{StaticResource RefBorderLeft}"/>
+                                <Setter Property="Background" Value="{DynamicResource RefBgLeft}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource RefBorderLeft}"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding HasFriendlyName}" Value="False">
                                         <Setter Property="Visibility" Value="Collapsed"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding SideLabel}" Value="Right">
-                                        <Setter Property="Background" Value="{StaticResource RefBgRight}"/>
-                                        <Setter Property="BorderBrush" Value="{StaticResource RefBorderRight}"/>
+                                        <Setter Property="Background" Value="{DynamicResource RefBgRight}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource RefBorderRight}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -145,10 +131,10 @@
                                    FontWeight="Medium">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="{StaticResource RefAccentLeft}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource RefAccentLeft}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding SideLabel}" Value="Right">
-                                            <Setter Property="Foreground" Value="{StaticResource RefAccentRight}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource RefAccentRight}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -158,19 +144,19 @@
 
                     <!-- Short SHA badge + full SHA inline. The Copy button
                          writes the full 40-char SHA to the clipboard. -->
-                    <Border Background="{StaticResource BadgeBgBrush}"
+                    <Border Background="{DynamicResource BadgeBrush}"
                             CornerRadius="3"
                             Padding="5,1"
                             Margin="0,0,8,0">
                         <TextBlock Text="{Binding ShortSha}"
                                    FontFamily="Consolas"
                                    FontSize="11"
-                                   Foreground="{StaticResource ValueFgBrush}"/>
+                                   Foreground="{DynamicResource TextBrush}"/>
                     </Border>
                     <TextBlock Text="{Binding FullSha}"
                                FontFamily="Consolas"
                                FontSize="11"
-                               Foreground="{StaticResource DimFgBrush}"
+                               Foreground="{DynamicResource MutedTextBrush}"
                                VerticalAlignment="Center"
                                Margin="0,0,8,0"/>
                     <Button Content="Copy SHA"
@@ -183,9 +169,9 @@
             <!-- Message body. ScrollViewer with bounded MaxHeight keeps
                  long commit messages scrollable instead of clipping the
                  dialog. Hidden entirely when the commit has no body. -->
-            <Border BorderBrush="{StaticResource BorderBrushDim}"
+            <Border BorderBrush="{DynamicResource DividerBrush}"
                     BorderThickness="1"
-                    Background="{StaticResource BodyBgBrush}"
+                    Background="{DynamicResource PanelBrush}"
                     CornerRadius="3"
                     Margin="0,14,0,0"
                     Padding="10,8">
@@ -209,7 +195,7 @@
                              Background="Transparent"
                              FontFamily="Consolas"
                              FontSize="12"
-                             Foreground="{StaticResource ValueFgBrush}"
+                             Foreground="{DynamicResource TextBrush}"
                              TextWrapping="Wrap"/>
                 </ScrollViewer>
             </Border>

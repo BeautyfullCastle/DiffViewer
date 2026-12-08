@@ -22,7 +22,7 @@
             <Setter Property="Margin" Value="2,0"/>
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="#CCC"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushDim}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="FontSize" Value="11"/>
@@ -40,30 +40,30 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#EAEAEA"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#D0D0D0"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PressedBrush}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#D0E7FF"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0078D4"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             </Trigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
                                     <Condition Property="IsChecked" Value="True"/>
                                     <Condition Property="IsMouseOver" Value="True"/>
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="Bd" Property="Background" Value="#B3D7FF"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0078D4"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedHoverBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             </MultiTrigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
                                     <Condition Property="IsChecked" Value="True"/>
                                     <Condition Property="IsPressed" Value="True"/>
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="Bd" Property="Background" Value="#9CC3F0"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0078D4"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedPressedBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             </MultiTrigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
@@ -79,7 +79,7 @@
             <Setter Property="Margin" Value="2,0"/>
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="#CCC"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushDim}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="FontSize" Value="11"/>
@@ -97,10 +97,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#EAEAEA"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#D0D0D0"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PressedBrush}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
@@ -122,7 +122,7 @@
             <Setter Property="Margin" Value="2,0"/>
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="#CCC"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushDim}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
             <Setter Property="FontSize" Value="11"/>
@@ -141,30 +141,30 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#EAEAEA"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#D0D0D0"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PressedBrush}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#D0E7FF"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0078D4"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             </Trigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
                                     <Condition Property="IsChecked" Value="True"/>
                                     <Condition Property="IsMouseOver" Value="True"/>
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="Bd" Property="Background" Value="#B3D7FF"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0078D4"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedHoverBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             </MultiTrigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
                                     <Condition Property="IsChecked" Value="True"/>
                                     <Condition Property="IsPressed" Value="True"/>
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="Bd" Property="Background" Value="#9CC3F0"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0078D4"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedPressedBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             </MultiTrigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
@@ -176,8 +176,8 @@
         </Style>
     </UserControl.Resources>
 
-    <Border Background="#F8F8F8"
-            BorderBrush="#DDD"
+    <Border Background="{DynamicResource PanelBrush}"
+            BorderBrush="{DynamicResource DividerBrush}"
             BorderThickness="0,0,0,1"
             Padding="6,4">
         <Grid>
@@ -197,7 +197,7 @@
                                   IsChecked="{Binding RenderSvgImage}"
                                   Content="Rendered"
                                   ToolTip="Show the rasterised image diff for this SVG (uncheck for the XML text diff)"/>
-                    <Separator Margin="6,2" Width="1" Background="#CCC"/>
+                    <Separator Margin="6,2" Width="1" Background="{DynamicResource BorderBrushDim}"/>
                 </StackPanel>
 
                 <!-- Markdown "Rendered" toggle. Visible only when the
@@ -211,7 +211,7 @@
                                   IsChecked="{Binding RenderMarkdownRendered}"
                                   Content="Rendered"
                                   ToolTip="Show the rendered markdown diff (uncheck for the source-text diff)"/>
-                    <Separator Margin="6,2" Width="1" Background="#CCC"/>
+                    <Separator Margin="6,2" Width="1" Background="{DynamicResource BorderBrushDim}"/>
                 </StackPanel>
 
                 <!-- Text-diff toggles and side-visibility group. Collapsed
@@ -244,7 +244,7 @@
                                   Content="Wrap"
                                   ToolTip="Wrap long lines at the editor's right edge (Ctrl+Shift+L)"/>
 
-                    <Separator Margin="6,2" Width="1" Background="#CCC"/>
+                    <Separator Margin="6,2" Width="1" Background="{DynamicResource BorderBrushDim}"/>
 
                     <!-- Side-visibility radio group: RadioButton.OnToggle only
                          ever sets IsChecked = true, so clicking the active one
@@ -267,7 +267,7 @@
                                  Content="Right"
                                  ToolTip="Show only the right (new) side"/>
 
-                    <Separator Margin="6,2" Width="1" Background="#CCC"/>
+                    <Separator Margin="6,2" Width="1" Background="{DynamicResource BorderBrushDim}"/>
                 </StackPanel>
 
                 <!-- Image-mode radio group: visible only when an image is
@@ -290,7 +290,7 @@
                                  Content="Onion-skin"
                                  ToolTip="Stack both images with an opacity slider to blend between them"/>
 
-                    <Separator Margin="6,2" Width="1" Background="#CCC"/>
+                    <Separator Margin="6,2" Width="1" Background="{DynamicResource BorderBrushDim}"/>
                 </StackPanel>
 
                 <!-- Bound to the MainViewModel commands (same ones F7/F8 fire)
@@ -306,7 +306,7 @@
                         Content="Next"
                         ToolTip="Next change (F8)"/>
 
-                <Separator Margin="6,2" Width="1" Background="#CCC"/>
+                <Separator Margin="6,2" Width="1" Background="{DynamicResource BorderBrushDim}"/>
 
                 <ToggleButton Style="{StaticResource ToolbarToggleStyle}"
                               IsChecked="{Binding AutoRefreshUserIntent}"
@@ -329,7 +329,7 @@
                                    FontFamily="Segoe UI"
                                    FontSize="9"
                                    FontWeight="Bold"
-                                   Foreground="#0078D4"
+                                   Foreground="{DynamicResource AccentBrush}"
                                    HorizontalAlignment="Right"
                                    VerticalAlignment="Bottom"
                                    Margin="0,0,-2,-3"/>

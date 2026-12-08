@@ -1,5 +1,6 @@
 using System.Windows.Documents;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DiffViewer.Models;
 using DiffViewer.Rendering;
 
 namespace DiffViewer.ViewModels;
@@ -35,8 +36,8 @@ public sealed partial class MarkdownDiffViewModel : ObservableObject
     /// </summary>
     public FlowDocument Document { get; }
 
-    public MarkdownDiffViewModel(string leftText, string rightText)
+    public MarkdownDiffViewModel(string leftText, string rightText, AppTheme theme = AppTheme.Light)
     {
-        Document = MarkdownDiffRenderer.Render(leftText ?? string.Empty, rightText ?? string.Empty);
+        Document = MarkdownDiffRenderer.Render(leftText ?? string.Empty, rightText ?? string.Empty, theme);
     }
 }

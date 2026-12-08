@@ -31,6 +31,7 @@ internal static class SettingsJsonSerializer
         var obj = new JsonObject
         {
             ["schemaVersion"] = AppSettings.CurrentSchemaVersion,
+            ["theme"] = s.Theme.ToString(),
             ["ignoreWhitespace"] = s.IgnoreWhitespace,
             ["showIntraLineDiff"] = s.ShowIntraLineDiff,
             ["isSideBySide"] = s.IsSideBySide,
@@ -72,6 +73,7 @@ internal static class SettingsJsonSerializer
         return new AppSettings
         {
             SchemaVersion = AppSettings.CurrentSchemaVersion,
+            Theme = TryEnum<AppTheme>(obj, "theme") == AppTheme.Dark ? AppTheme.Dark : AppTheme.Light,
             IgnoreWhitespace = TryBool(obj, "ignoreWhitespace") ?? defaults.IgnoreWhitespace,
             ShowIntraLineDiff = TryBool(obj, "showIntraLineDiff") ?? defaults.ShowIntraLineDiff,
             IsSideBySide = TryBool(obj, "isSideBySide") ?? defaults.IsSideBySide,

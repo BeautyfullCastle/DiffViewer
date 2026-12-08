@@ -10,7 +10,7 @@
     <StackPanel>
         <TextBlock Text="Repository path"
                    Margin="0,8,0,2"
-                   Foreground="#444"/>
+                   Foreground="{DynamicResource SecondaryTextBrush}"/>
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>

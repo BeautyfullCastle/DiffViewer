@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
+using DiffViewer.Models;
 using DiffViewer.Rendering;
 using FluentAssertions;
 using Xunit;
@@ -290,6 +291,16 @@ public class MarkdownDiffRendererTests
             "moved section's old position should produce at least one full-block-tinted delete paragraph");
         anyInsertParagraph.Should().BeTrue(
             "moved section's new position should produce at least one full-block-tinted insert paragraph");
+    }
+
+    [StaFact]
+    public void Render_DarkTheme_UsesDarkSurfaceAndReadableChangeColors()
+    {
+        var doc = MarkdownDiffRenderer.Render("A changed word.", "A newer word.", AppTheme.Dark);
+
+        ColorOf(doc.Background).Should().Be(Color.FromRgb(0x1E, 0x1E, 0x1E));
+        ColorOf(doc.Foreground).Should().Be(Color.FromRgb(0xE6, 0xE6, 0xE6));
+        AllRuns(doc).Should().Contain(run => ColorOf(run.Foreground) == Color.FromRgb(0xB4, 0xF0, 0xC2));
     }
 
     // ---------- helpers ----------

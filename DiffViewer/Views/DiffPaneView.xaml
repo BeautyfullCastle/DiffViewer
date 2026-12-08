@@ -5,29 +5,13 @@
              xmlns:views="clr-namespace:DiffViewer.Views"
              xmlns:rendering="clr-namespace:DiffViewer.Rendering"
              xmlns:behaviors="clr-namespace:DiffViewer.Behaviors"
-             xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              d:DataContext="{d:DesignInstance Type=vm:DiffPaneViewModel}"
              mc:Ignorable="d"
-             Background="White">
+             Background="{DynamicResource SurfaceBrush}">
 
     <UserControl.Resources>
-        <SolidColorBrush x:Key="EditorBgBrush"   Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="GutterBgBrush"   Color="#F5F5F5"/>
-        <SolidColorBrush x:Key="PlaceholderFg"   Color="#666"/>
-        <SolidColorBrush x:Key="DividerBrush"    Color="#DDDDDD"/>
-        <SolidColorBrush x:Key="BannerBgBrush"   Color="#FFF8E1"/>
-        <SolidColorBrush x:Key="BannerFgBrush"   Color="#5C4500"/>
-        <SolidColorBrush x:Key="BannerBorder"    Color="#E8C46A"/>
-
-        <!-- Viewport indicator brushes for the hunk overview bar. Soft
-             accent-blue fill + crisp outline matching the Windows accent
-             color. Defined here (not as constants in HunkOverviewBar) so
-             a future theme can override them via DynamicResource. -->
-        <SolidColorBrush x:Key="HunkBarViewportFillBrush"   Color="#220078D4"/>
-        <SolidColorBrush x:Key="HunkBarViewportStrokeBrush" Color="#CC0078D4"/>
-
         <!-- Right-click menu shared by all three AvalonEdit panes. The menu's
              Tag is set in the editor's ContextMenuOpening handler to a
              HunkActionContext (Side + OneBasedLine), which the items pick
@@ -74,12 +58,12 @@
 
         <!-- Whitespace-only banner -->
         <Border Grid.Row="1"
-                Background="{StaticResource BannerBgBrush}"
-                BorderBrush="{StaticResource BannerBorder}"
+                Background="{DynamicResource BannerBgBrush}"
+                BorderBrush="{DynamicResource BannerBorder}"
                 BorderThickness="0,0,0,1"
                 Padding="12,6"
                 Visibility="{Binding IsWhitespaceOnlyBannerVisible, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}">
-            <TextBlock Foreground="{StaticResource BannerFgBrush}"
+            <TextBlock Foreground="{DynamicResource BannerFgBrush}"
                        FontFamily="Segoe UI"
                        FontSize="12"
                        Text="Files differ only in whitespace. Ignore whitespace is on."/>
@@ -100,7 +84,8 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <avalon:TextEditor x:Name="LeftEditor"
+                <views:ThemeAwareTextEditor x:Name="LeftEditor"
+                                   AppTheme="{Binding AppTheme, Mode=OneWay}"
                                    Grid.Row="0" Grid.Column="0"
                                    Visibility="{Binding ShowLeftSide, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}"
                                    Document="{Binding LeftDocument, Mode=OneWay}"
@@ -111,7 +96,9 @@
                                    FontFamily="{Binding FontFamily, Mode=OneWay}"
                                    FontSize="{Binding FontSize, Mode=OneWay}"
                                    WordWrap="{Binding WordWrap, Mode=OneWay}"
-                                   Background="{StaticResource EditorBgBrush}"
+                                   Background="{DynamicResource EditorBackgroundBrush}"
+                                   Foreground="{DynamicResource EditorForegroundBrush}"
+                                   LineNumbersForeground="{DynamicResource EditorLineNumberBrush}"
                                    HorizontalScrollBarVisibility="Hidden"
                                    VerticalScrollBarVisibility="Hidden"
                                    ContextMenu="{StaticResource DiffEditorContextMenu}"
@@ -124,9 +111,10 @@
                               HorizontalAlignment="Stretch"
                               VerticalAlignment="Stretch"
                               Visibility="{Binding ShowMiddleDivider, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}"
-                              Background="{StaticResource DividerBrush}"/>
+                              Background="{DynamicResource DividerBrush}"/>
 
-                <avalon:TextEditor x:Name="RightEditor"
+                <views:ThemeAwareTextEditor x:Name="RightEditor"
+                                   AppTheme="{Binding AppTheme, Mode=OneWay}"
                                    Grid.Row="0" Grid.Column="2"
                                    Visibility="{Binding ShowRightSide, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}"
                                    Document="{Binding RightDocument, Mode=OneWay}"
@@ -137,7 +125,9 @@
                                    FontFamily="{Binding FontFamily, Mode=OneWay}"
                                    FontSize="{Binding FontSize, Mode=OneWay}"
                                    WordWrap="{Binding WordWrap, Mode=OneWay}"
-                                   Background="{StaticResource EditorBgBrush}"
+                                   Background="{DynamicResource EditorBackgroundBrush}"
+                                   Foreground="{DynamicResource EditorForegroundBrush}"
+                                   LineNumbersForeground="{DynamicResource EditorLineNumberBrush}"
                                    HorizontalScrollBarVisibility="Hidden"
                                    VerticalScrollBarVisibility="Hidden"
                                    ContextMenu="{StaticResource DiffEditorContextMenu}"
@@ -171,7 +161,8 @@
 
                 <rendering:HunkOverviewBar Grid.Column="0"/>
 
-                <avalon:TextEditor x:Name="InlineEditor"
+                <views:ThemeAwareTextEditor x:Name="InlineEditor"
+                                   AppTheme="{Binding AppTheme, Mode=OneWay}"
                                    Grid.Column="1"
                                    Document="{Binding InlineDocument, Mode=OneWay}"
                                    IsReadOnly="True"
@@ -180,7 +171,9 @@
                                    FontFamily="{Binding FontFamily, Mode=OneWay}"
                                    FontSize="{Binding FontSize, Mode=OneWay}"
                                    WordWrap="{Binding WordWrap, Mode=OneWay}"
-                                   Background="{StaticResource EditorBgBrush}"
+                                   Background="{DynamicResource EditorBackgroundBrush}"
+                                   Foreground="{DynamicResource EditorForegroundBrush}"
+                                   LineNumbersForeground="{DynamicResource EditorLineNumberBrush}"
                                    HorizontalScrollBarVisibility="Auto"
                                    VerticalScrollBarVisibility="Auto"
                                    ContextMenu="{StaticResource DiffEditorContextMenu}"
@@ -191,10 +184,10 @@
 
             <!-- Placeholder view -->
             <Border Visibility="{Binding ShowPlaceholder, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}"
-                    Background="White"
+                    Background="{DynamicResource SurfaceBrush}"
                     Padding="40">
                 <TextBlock Text="{Binding PlaceholderMessage}"
-                           Foreground="{StaticResource PlaceholderFg}"
+                           Foreground="{DynamicResource MutedTextBrush}"
                            FontFamily="Consolas"
                            FontSize="13"
                            TextWrapping="Wrap"
@@ -219,10 +212,10 @@
 
             <!-- Loading overlay -->
             <Border Visibility="{Binding IsLoading, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}"
-                    Background="#80FFFFFF"
+                    Background="{DynamicResource OverlayBrush}"
                     IsHitTestVisible="False">
                 <TextBlock Text="Loading..."
-                           Foreground="#666"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
                            FontFamily="Consolas"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"/>

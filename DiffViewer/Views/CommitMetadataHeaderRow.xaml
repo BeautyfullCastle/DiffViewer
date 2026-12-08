@@ -6,22 +6,6 @@
              xmlns:vm="clr-namespace:DiffViewer.ViewModels"
              d:DataContext="{d:DesignInstance Type=vm:CommitMetadataPanelViewModel}"
              mc:Ignorable="d">
-    <UserControl.Resources>
-        <SolidColorBrush x:Key="HeaderRowFgBrush"     Color="#424242"/>
-        <SolidColorBrush x:Key="HeaderRowDimFgBrush"  Color="#888888"/>
-        <SolidColorBrush x:Key="HeaderRowBadgeBg"     Color="#E8E8E8"/>
-        <SolidColorBrush x:Key="HeaderRowAccentLeft"  Color="#3F6FD8"/>
-        <SolidColorBrush x:Key="HeaderRowAccentRight" Color="#138672"/>
-
-        <!-- Side-tinted backgrounds + borders for the friendly-name badge.
-             Low-opacity accent tints so the badge reads as side-coloured
-             without competing with the row's accent stripe. -->
-        <SolidColorBrush x:Key="HeaderRowRefBgLeft"      Color="#3F6FD8" Opacity="0.10"/>
-        <SolidColorBrush x:Key="HeaderRowRefBorderLeft"  Color="#3F6FD8" Opacity="0.35"/>
-        <SolidColorBrush x:Key="HeaderRowRefBgRight"     Color="#138672" Opacity="0.10"/>
-        <SolidColorBrush x:Key="HeaderRowRefBorderRight" Color="#138672" Opacity="0.35"/>
-    </UserControl.Resources>
-
     <!-- Whole row is one click target. The Border has the click binding,
          the Cursor hand affordance, and a hover-state background swap.
          AutomationProperties.Name supplies a screen-reader phrase that
@@ -38,21 +22,21 @@
 
         <Border.Style>
             <Style TargetType="Border">
-                <Setter Property="Background" Value="#FAFAFA"/>
-                <Setter Property="BorderBrush" Value="#DDDDDD"/>
+                <Setter Property="Background" Value="{DynamicResource PanelBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
                 <!-- Side-tinted left accent stripe. BorderBrush is shared
                      by all four edges in WPF, so we paint it once and
                      reflect the side through the BorderThickness above
                      (3px on the left, 1px on the bottom). -->
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding SideLabel}" Value="Left">
-                        <Setter Property="BorderBrush" Value="{StaticResource HeaderRowAccentLeft}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource RefAccentLeft}"/>
                     </DataTrigger>
                     <DataTrigger Binding="{Binding SideLabel}" Value="Right">
-                        <Setter Property="BorderBrush" Value="{StaticResource HeaderRowAccentRight}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource RefAccentRight}"/>
                     </DataTrigger>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="#F0F0F0"/>
+                        <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
                     </Trigger>
                 </Style.Triggers>
             </Style>
@@ -79,7 +63,7 @@
                        FontSize="10"
                        Margin="0,0,8,0"
                        VerticalAlignment="Center"
-                       Foreground="{StaticResource HeaderRowDimFgBrush}"/>
+                       Foreground="{DynamicResource MutedTextBrush}"/>
 
             <!-- Friendly ref name badge (git log decorate style). Collapsed via
                  Style.Triggers when no ref decorates the commit, so the
@@ -95,15 +79,15 @@
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Visible"/>
-                        <Setter Property="Background" Value="{StaticResource HeaderRowRefBgLeft}"/>
-                        <Setter Property="BorderBrush" Value="{StaticResource HeaderRowRefBorderLeft}"/>
+                        <Setter Property="Background" Value="{DynamicResource RefBgLeft}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource RefBorderLeft}"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding HasFriendlyName}" Value="False">
                                 <Setter Property="Visibility" Value="Collapsed"/>
                             </DataTrigger>
                             <DataTrigger Binding="{Binding SideLabel}" Value="Right">
-                                <Setter Property="Background" Value="{StaticResource HeaderRowRefBgRight}"/>
-                                <Setter Property="BorderBrush" Value="{StaticResource HeaderRowRefBorderRight}"/>
+                                <Setter Property="Background" Value="{DynamicResource RefBgRight}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource RefBorderRight}"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -114,10 +98,10 @@
                            FontWeight="Medium">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="{StaticResource HeaderRowAccentLeft}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource RefAccentLeft}"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding SideLabel}" Value="Right">
-                                    <Setter Property="Foreground" Value="{StaticResource HeaderRowAccentRight}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource RefAccentRight}"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -128,7 +112,7 @@
             <!-- Short SHA badge. Monospace for SHA discoverability;
                  a soft background to read as a metadata chip. -->
             <Border Grid.Row="0" Grid.Column="2"
-                    Background="{StaticResource HeaderRowBadgeBg}"
+                    Background="{DynamicResource BadgeBrush}"
                     CornerRadius="3"
                     Padding="5,1"
                     Margin="0,0,8,0"
@@ -136,7 +120,7 @@
                 <TextBlock Text="{Binding ShortSha}"
                            FontFamily="Consolas"
                            FontSize="11"
-                           Foreground="{StaticResource HeaderRowFgBrush}"/>
+                           Foreground="{DynamicResource SecondaryTextBrush}"/>
             </Border>
 
             <!-- Author name. Trims if cramped — full author shows in the
@@ -146,7 +130,7 @@
                        FontSize="11"
                        VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis"
-                       Foreground="{StaticResource HeaderRowFgBrush}"/>
+                       Foreground="{DynamicResource SecondaryTextBrush}"/>
 
             <!-- Relative date with absolute-date tooltip (in the commit's
                  own timezone). -->
@@ -155,7 +139,7 @@
                        FontSize="11"
                        VerticalAlignment="Center"
                        Margin="8,0,0,0"
-                       Foreground="{StaticResource HeaderRowDimFgBrush}"
+                       Foreground="{DynamicResource MutedTextBrush}"
                        ToolTip="{Binding AbsoluteDate}"
                        ToolTipService.InitialShowDelay="300"/>
 
@@ -165,7 +149,7 @@
                        FontSize="11"
                        Margin="0,2,0,0"
                        TextTrimming="CharacterEllipsis"
-                       Foreground="{StaticResource HeaderRowFgBrush}"/>
+                       Foreground="{DynamicResource SecondaryTextBrush}"/>
         </Grid>
     </Border>
 </UserControl>

@@ -7,6 +7,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         d:DataContext="{d:DesignInstance Type=vm:NewDiffDialogViewModel}"
         mc:Ignorable="d"
+        Background="{DynamicResource SurfaceBrush}"
+        Foreground="{DynamicResource TextBrush}"
         Title="{Binding Title}"
         Width="640" Height="420"
         WindowStartupLocation="CenterOwner"
@@ -16,7 +18,7 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <Style TargetType="TextBlock" x:Key="FieldLabel">
             <Setter Property="Margin" Value="0,8,0,2"/>
-            <Setter Property="Foreground" Value="#444"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
         </Style>
         <Style TargetType="TextBox" x:Key="FieldInput">
             <Setter Property="Padding" Value="4,3"/>
@@ -36,7 +38,7 @@
             <StackPanel>
                 <vw:RepoPathField/>
                 <TextBlock Text="Compares the working tree against the current HEAD commit."
-                           Margin="0,10,0,0" Foreground="#888" TextWrapping="Wrap"/>
+                           Margin="0,10,0,0" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
             </StackPanel>
         </DataTemplate>
 
@@ -66,7 +68,7 @@
                 </Grid>
 
                 <TextBlock Text="Compares the working tree against the given commit."
-                           Margin="0,10,0,0" Foreground="#888" TextWrapping="Wrap"/>
+                           Margin="0,10,0,0" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
             </StackPanel>
         </DataTemplate>
 
@@ -165,7 +167,7 @@
                 </Grid>
 
                 <TextBlock Text="Compares the branch tip against the most recent common ancestor it shares with the partner ref. Additions show as right-only — the standard PR-review shape."
-                           Margin="0,10,0,0" Foreground="#888" TextWrapping="Wrap"/>
+                           Margin="0,10,0,0" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
             </StackPanel>
         </DataTemplate>
 
@@ -177,9 +179,9 @@
                 <TextBox Style="{StaticResource FieldInput}"
                          Text="{Binding PullRequestUrl, UpdateSourceTrigger=PropertyChanged}"/>
                 <TextBlock Text="Example: https://github.com/owner/repo/pull/123"
-                           Margin="0,4,0,0" Foreground="#888" TextWrapping="Wrap"/>
+                           Margin="0,4,0,0" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
                 <TextBlock Text="DiffViewer will look up the merge-base and head SHAs from GitHub. If the repo isn't cloned locally yet, you'll be prompted to browse to it or clone it."
-                           Margin="0,10,0,0" Foreground="#888" TextWrapping="Wrap"/>
+                           Margin="0,10,0,0" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
             </StackPanel>
         </DataTemplate>
 
@@ -193,17 +195,17 @@
 
                 <!-- Loading indicator. -->
                 <TextBlock Text="Loading stashes…"
-                           Foreground="#888" FontStyle="Italic"
+                           Foreground="{DynamicResource MutedTextBrush}" FontStyle="Italic"
                            Margin="0,4,0,0"
                            Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}"/>
 
                 <!-- Empty-state hint (visible after enumeration when zero stashes). -->
                 <Border Margin="0,4,0,0" Padding="12,16"
-                        Background="#F9F9F9" BorderBrush="#DDD" BorderThickness="1"
+                        Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
                         CornerRadius="3"
                         Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="No stashes in this repository."
-                               Foreground="#999" FontStyle="Italic"
+                               Foreground="{DynamicResource MutedTextBrush}" FontStyle="Italic"
                                HorizontalAlignment="Center"
                                TextWrapping="Wrap"/>
                 </Border>
@@ -223,11 +225,11 @@
                                            FontFamily="Consolas"
                                            VerticalAlignment="Center"/>
                                 <TextBlock Text="{Binding Subject}"
-                                           Foreground="#555" Margin="8,0,0,0"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="8,0,0,0"
                                            MaxWidth="260" TextTrimming="CharacterEllipsis"
                                            VerticalAlignment="Center"/>
                                 <TextBlock Text="{Binding TipShortSha, StringFormat=' · {0}'}"
-                                           Foreground="#888" Margin="6,0,0,0"
+                                           Foreground="{DynamicResource MutedTextBrush}" Margin="6,0,0,0"
                                            VerticalAlignment="Center"/>
                             </StackPanel>
                         </DataTemplate>
@@ -235,7 +237,7 @@
                 </ListBox>
 
                 <TextBlock Text="Compares the stash's working-tree snapshot against HEAD at the time the stash was created."
-                           Margin="0,10,0,0" Foreground="#888" TextWrapping="Wrap"/>
+                           Margin="0,10,0,0" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
             </StackPanel>
         </DataTemplate>
     </Window.Resources>
@@ -243,7 +245,7 @@
     <DockPanel Margin="14">
 
         <!-- Footer -->
-        <Border DockPanel.Dock="Bottom" BorderBrush="#DDD" BorderThickness="0,1,0,0"
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"
                 Padding="0,10,0,0" Margin="0,12,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -252,7 +254,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0"
                            Text="{Binding CurrentForm.ValidationError}"
-                           Foreground="DarkRed"
+                           Foreground="{DynamicResource ErrorTextBrush}"
                            TextWrapping="Wrap"
                            VerticalAlignment="Center"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
@@ -270,7 +272,7 @@
 
         <!-- Left rail: mode picker. -->
         <Border DockPanel.Dock="Left" Width="200" Margin="0,0,12,0"
-                BorderBrush="#DDD" BorderThickness="0,0,1,0" Padding="0,0,12,0">
+                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0" Padding="0,0,12,0">
             <ListBox ItemsSource="{Binding Providers}"
                      SelectedItem="{Binding SelectedProvider, Mode=TwoWay}"
                      BorderThickness="0">

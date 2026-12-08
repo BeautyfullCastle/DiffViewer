@@ -96,6 +96,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private int _tabWidth = 4;
     [ObservableProperty] private bool _showLineNumbers = true;
     [ObservableProperty] private bool _wordWrap;
+    [ObservableProperty] private AppTheme _theme = AppTheme.Light;
     [ObservableProperty] private ColorSchemePresetName _selectedColorPreset = ColorSchemePresetName.Classic;
 
     /// <summary>True iff the persisted color-scheme is a hand-edited custom palette.</summary>
@@ -136,6 +137,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     /// <summary>Option list for the UpdateCheckCadence dropdown in the dialog.</summary>
     public IReadOnlyList<UpdateCheckCadence> UpdateCheckCadenceOptions { get; } = Enum.GetValues<UpdateCheckCadence>();
+
+    /// <summary>Available application themes.</summary>
+    public IReadOnlyList<AppTheme> ThemeOptions { get; } = Enum.GetValues<AppTheme>();
 
     /// <summary>
     /// Display version of the running DiffViewer build (e.g.
@@ -251,6 +255,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     partial void OnWordWrapChanged(bool value) =>
         SaveIfNotSuppressed(s => s with { WordWrap = value });
+
+    partial void OnThemeChanged(AppTheme value) =>
+        SaveIfNotSuppressed(s => s with { Theme = value });
 
     partial void OnConfirmRevertHunkChanged(bool value) =>
         SaveIfNotSuppressed(s => s with { SuppressRevertHunkConfirmation = !value });
@@ -454,6 +461,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
             TabWidth = s.TabWidth;
             ShowLineNumbers = s.ShowLineNumbers;
             WordWrap = s.WordWrap;
+            Theme = s.Theme;
             ExternalEditorPath = s.ExternalEditorPath ?? string.Empty;
             ExternalEditorLineArgFormat = s.ExternalEditorLineArgFormat ?? string.Empty;
             LargeFileThresholdMb = (int)Math.Clamp(s.LargeFileThresholdBytes / (1024 * 1024), 1, 2048);

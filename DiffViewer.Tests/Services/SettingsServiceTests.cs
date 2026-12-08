@@ -54,6 +54,7 @@ public sealed class SettingsServiceTests : IDisposable
             TabWidth = 2,
             ShowLineNumbers = false,
             WordWrap = true,
+            Theme = AppTheme.Dark,
             ColorScheme = ColorSchemeChoice.Preset(ColorSchemePresetName.HighContrast),
             ExternalEditorPath = @"C:\bin\code.cmd",
             ExternalEditorLineArgFormat = "--goto {path}:{line}",
@@ -74,6 +75,24 @@ public sealed class SettingsServiceTests : IDisposable
 
         reloaded.LastLoadOutcome.Should().Be(SettingsLoadOutcome.Loaded);
         reloaded.Current.Should().BeEquivalentTo(modified);
+    }
+
+    [Fact]
+    public void Load_V10Settings_DefaultsThemeToLightAndPreservesExistingValues()
+    {
+        File.WriteAllText(_settingsPath, new JsonObject
+        {
+            ["schemaVersion"] = 10,
+            ["tabWidth"] = 7,
+            ["fontFamily"] = "Cascadia Code",
+        }.ToJsonString());
+
+        var svc = new SettingsService(_settingsPath);
+
+        svc.Current.Theme.Should().Be(AppTheme.Light);
+        svc.Current.TabWidth.Should().Be(7);
+        svc.Current.FontFamily.Should().Be("Cascadia Code");
+        svc.Current.SchemaVersion.Should().Be(AppSettings.CurrentSchemaVersion);
     }
 
     [Fact]

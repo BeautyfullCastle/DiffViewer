@@ -1,9 +1,11 @@
 using System;
 using System.IO;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Interop;
 using DiffViewer.Models;
 using DiffViewer.Rendering;
 using DiffViewer.Services;
@@ -81,6 +83,29 @@ public partial class App : Application
         catch { /* ignored */ }
     }
 
+    private void ApplyTheme(AppTheme theme)
+    {
+        var name = theme == AppTheme.Dark ? "Dark" : "Light";
+        Resources.MergedDictionaries[0] = new ResourceDictionary
+        {
+            Source = new Uri($"/DiffViewer;component/Resources/Themes/{name}.xaml", UriKind.Relative),
+        };
+        foreach (Window window in Windows)
+            SetTitleBarTheme(window, theme);
+    }
+
+    private static void SetTitleBarTheme(Window window, AppTheme theme)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero) return;
+        const int useImmersiveDarkMode = 20;
+        int enabled = theme == AppTheme.Dark ? 1 : 0;
+        DwmSetWindowAttribute(handle, useImmersiveDarkMode, ref enabled, sizeof(int));
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -107,6 +132,18 @@ public partial class App : Application
         // etc.) are owned by the per-context ContextScope built inside
         // MainWindowCoordinator → CompositionRoot.
         var settingsService = new SettingsService();
+        if (settingsService.Current.Theme == AppTheme.Dark)
+            ApplyTheme(AppTheme.Dark);
+        settingsService.Changed += (_, change) =>
+        {
+            if (change.Previous.Theme != change.Current.Theme)
+                Dispatcher.Invoke(() => ApplyTheme(settingsService.Current.Theme));
+        };
+        EventManager.RegisterClassHandler(typeof(Window), Window.LoadedEvent, new RoutedEventHandler((sender, _) =>
+        {
+            if (settingsService.Current.Theme == AppTheme.Dark)
+                SetTitleBarTheme((Window)sender, AppTheme.Dark);
+        }));
         var diffService = new DiffService();
         var externalAppLauncher = new ExternalAppLauncher(settingsService);
         var recents = new RecentContextsService();

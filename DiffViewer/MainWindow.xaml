@@ -8,6 +8,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         mc:Ignorable="d"
+        Background="{DynamicResource SurfaceBrush}"
+        Foreground="{DynamicResource TextBrush}"
         Title="{Binding WindowTitle, FallbackValue=DiffViewer}"
         Icon="/Assets/diffviewer.ico"
         PreviewKeyDown="OnPreviewKeyDown">
@@ -133,11 +135,11 @@
                                   Width="5"
                                   HorizontalAlignment="Stretch"
                                   VerticalAlignment="Stretch"
-                                  Background="#DDDDDD"
+                                  Background="{DynamicResource DividerBrush}"
                                   DragCompleted="OnFileListSplitterDragCompleted"/>
 
                     <Border Grid.Column="2"
-                            Background="White">
+                            Background="{DynamicResource SurfaceBrush}">
                         <views:DiffPaneView DataContext="{Binding DiffPane}"/>
                     </Border>
                 </Grid>
@@ -148,14 +150,14 @@
                     <!-- Recents dropdown at top so the user can pick a context. -->
                     <views:RecentsBarView DockPanel.Dock="Top"
                                           DataContext="{Binding Recents}"/>
-                    <Border Background="White">
+                    <Border Background="{DynamicResource SurfaceBrush}">
                         <TextBlock Text="{Binding Message}"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"
                                    MaxWidth="600"
-                                   Foreground="#666666"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
                                    Padding="20"/>
                     </Border>
                 </DockPanel>
@@ -169,8 +171,8 @@
              update. -->
         <Border x:Name="UpdateBanner"
                 Grid.Row="0"
-                Background="#FFF8E1"
-                BorderBrush="#E0C97A"
+                Background="{DynamicResource BannerBgBrush}"
+                BorderBrush="{DynamicResource BannerBorder}"
                 BorderThickness="0,0,0,1"
                 Padding="12,6"
                 Visibility="{Binding IsBannerVisible,
@@ -196,7 +198,7 @@
                                              FallbackValue=Collapsed}"/>
                 <TextBlock Text="{Binding StatusText}"
                            VerticalAlignment="Center"
-                           Foreground="#4A3B0A"/>
+                           Foreground="{DynamicResource BannerFgBrush}"/>
             </DockPanel>
         </Border>
 
@@ -212,10 +214,10 @@
              plumbing. Spans both banner and content rows so it veils
              the banner too while a switch is in flight. -->
         <Grid Grid.Row="0" Grid.RowSpan="2"
-              Background="#80FFFFFF"
+              Background="{DynamicResource OverlayBrush}"
               Visibility="{Binding Tag.IsSwitching, RelativeSource={RelativeSource AncestorType=Window}, Converter={x:Static vm:BoolToVisibilityConverter.Instance}}">
-            <Border Background="White"
-                    BorderBrush="#CCCCCC"
+            <Border Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}"
                     BorderThickness="1"
                     CornerRadius="6"
                     Padding="24,20"
@@ -234,15 +236,15 @@
                     <TextBlock Text="Loading&#x2026;"
                                FontSize="14"
                                FontWeight="SemiBold"
-                               Foreground="#222222"
+                               Foreground="{DynamicResource TextBrush}"
                                Margin="0,0,0,10"/>
                     <ProgressBar IsIndeterminate="True"
                                  Height="6"
                                  Margin="0,0,0,12"
-                                 Background="#F0F0F0"
+                                 Background="{DynamicResource HoverBrush}"
                                  BorderThickness="0"/>
                     <TextBlock Text="{Binding Tag.SwitchingStatus, RelativeSource={RelativeSource AncestorType=Window}}"
-                               Foreground="#555555"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
                                FontFamily="Segoe UI"
                                TextWrapping="Wrap"/>
                 </StackPanel>

@@ -105,6 +105,35 @@ public sealed class DiffColorScheme
         _ => Classic,
     };
 
+    /// <summary>Retain each diff color's hue and opacity against the dark editor background.</summary>
+    public DiffColorScheme ForTheme(AppTheme theme)
+    {
+        if (theme == AppTheme.Light) return this;
+        return new DiffColorScheme
+        {
+            AddedLineBackground = DarkTint(AddedLineBackground, 38),
+            RemovedLineBackground = DarkTint(RemovedLineBackground, 38),
+            ModifiedLineBackground = DarkTint(ModifiedLineBackground, 38),
+            AddedIntraLineBackground = DarkTint(AddedIntraLineBackground, 60),
+            RemovedIntraLineBackground = DarkTint(RemovedIntraLineBackground, 60),
+        };
+    }
+
+    private static Brush DarkTint(Brush brush, int intensity)
+    {
+        var color = ((SolidColorBrush)brush).Color;
+        int minimum = Math.Min(color.R, Math.Min(color.G, color.B));
+        int maximum = Math.Max(color.R, Math.Max(color.G, color.B));
+        int chroma = maximum - minimum;
+
+        // Keep near-neutral shades distinct in the monochrome and custom palettes.
+        // Scale saturated colors to a narrow range so syntax remains legible on changed lines.
+        double neutral = 26 + (255 - minimum) * 0.16 + intensity * 0.16;
+        double scale = intensity / (double)Math.Max(20, chroma);
+        byte Tint(byte channel) => (byte)Math.Round(neutral + (channel - minimum) * scale);
+        return Freeze(new SolidColorBrush(Color.FromArgb(color.A, Tint(color.R), Tint(color.G), Tint(color.B))));
+    }
+
     private static DiffColorScheme FromPreset(ColorSchemePresetName name) => name switch
     {
         ColorSchemePresetName.Classic => Classic,
