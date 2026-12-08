@@ -9,9 +9,8 @@ namespace DiffViewer.Services;
 /// for the app's lifetime — providers are stateless (they just create
 /// form view-models on demand) so a singleton is fine.
 ///
-/// <para>v1 ships with four built-in providers. A future ADO provider
-/// adds one line in <see cref="BuildDefault"/> (or is composed in via
-/// the explicit list ctor for tests).</para>
+/// Providers keep their task and option labels. The dialog groups them
+/// in registration order, so custom providers work without a dialog change.
 /// </summary>
 public sealed class DiffModeRegistry
 {
@@ -24,13 +23,8 @@ public sealed class DiffModeRegistry
     }
 
     /// <summary>
-    /// Production composition: the six built-in providers in the
-    /// order they appear in the dialog's left rail. Order is
-    /// intentional — "Working tree vs HEAD" is the cheapest
-    /// interaction (one field, no commit-ish typing) so it leads,
-    /// the local-comparison family stays grouped (including "View
-    /// stash"), and the "GitHub pull request" mode (cross-network)
-    /// trails.
+    /// Registration order sets the order of tasks and their choices in New diff.
+    /// Working changes against HEAD is the default and needs only a repository.
     /// </summary>
     public static DiffModeRegistry BuildDefault() => new(new IDiffModeProvider[]
     {

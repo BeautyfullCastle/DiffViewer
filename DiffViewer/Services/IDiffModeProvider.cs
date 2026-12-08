@@ -3,9 +3,8 @@ using DiffViewer.ViewModels;
 namespace DiffViewer.Services;
 
 /// <summary>
-/// One row in the "New diff" dialog's left-rail mode picker. Each
-/// concrete provider knows its display name and how to construct its
-/// per-mode form view-model.
+/// One comparison method in New diff. Each provider names its task and
+/// builds the form for its method.
 ///
 /// <para><b>Scalability</b>: adding a new mode (e.g. ADO PR) is one new
 /// provider class + one new form VM + (optionally) one new
@@ -23,8 +22,11 @@ public interface IDiffModeProvider
     /// </summary>
     string Id { get; }
 
-    /// <summary>Human-readable label shown in the left-rail ListBox.</summary>
+    /// <summary>Label for this method in the task's list of choices.</summary>
     string DisplayName { get; }
+
+    /// <summary>Left-side task label. Custom modes default to their own label.</summary>
+    string TaskName => DisplayName;
 
     /// <summary>
     /// Build a fresh form view-model for this mode. The dialog VM

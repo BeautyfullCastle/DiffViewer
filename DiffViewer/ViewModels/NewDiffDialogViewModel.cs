@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -9,36 +10,38 @@ using DiffViewer.Services;
 
 namespace DiffViewer.ViewModels;
 
-/// <summary>
-/// View-model for the "New diff" dialog. Hosts the left-rail mode
-/// picker (<see cref="Providers"/>), the right-pane per-mode form
-/// (<see cref="CurrentForm"/>, swapped in via implicit
-/// <c>DataTemplate</c>), and the footer status + OK/Cancel.
-///
-/// <para><b>Completion pattern</b>: same as
-/// <see cref="MissingClonePromptViewModel"/>. The dialog host calls
-/// <c>ShowDialog()</c> and then <c>await</c>s <see cref="Completion"/>,
-/// which resolves to the chosen <see cref="DiffLaunchSource"/> or
-/// <c>null</c> on cancel.</para>
-///
-/// <para><b>Form caching</b>: <see cref="CurrentForm"/> is cached per
-/// provider, so switching modes and back preserves partial input.
-/// Forms are created lazily on first selection through
-/// <see cref="IDiffModeProvider.CreateForm"/>.</para>
-/// </summary>
+/// <summary>A left-side task and its provider choices.</summary>
+public sealed class NewDiffTask
+{
+    internal NewDiffTask(string displayName, IReadOnlyList<IDiffModeProvider> options)
+    {
+        DisplayName = displayName;
+        Options = options;
+    }
+
+    public string DisplayName { get; }
+    public IReadOnlyList<IDiffModeProvider> Options { get; }
+    public bool HasOptions => Options.Count > 1;
+    internal IDiffModeProvider DefaultOption => Options[0];
+    internal IDiffModeProvider? LastOption { get; set; }
+}
+
+/// <summary>View-model for the New diff dialog.</summary>
 public sealed partial class NewDiffDialogViewModel : ObservableObject
 {
     private readonly IDiffLaunchValidator _validator;
     private readonly IGitRefEnumerator _refEnumerator;
     private readonly IGitWorktreeEnumerator _worktreeEnumerator;
     private readonly IRecentContextsService _recentContexts;
-    private readonly string? _prefilledRepoPath;
     private readonly string? _seedPullRequestUrl;
     private readonly Dictionary<IDiffModeProvider, NewDiffFormViewModelBase> _formCache = new();
     private readonly TaskCompletionSource<DiffLaunchSource?> _tcs;
+    private string? _sharedRepoPath;
+    private NewDiffTask _selectedTask;
+    private IDiffModeProvider _selectedOption;
 
     public IReadOnlyList<IDiffModeProvider> Providers { get; }
-
+    public IReadOnlyList<NewDiffTask> Tasks { get; }
     public string Title => "New diff";
 
     public NewDiffDialogViewModel(
@@ -56,107 +59,111 @@ public sealed partial class NewDiffDialogViewModel : ObservableObject
         _refEnumerator = refEnumerator ?? throw new ArgumentNullException(nameof(refEnumerator));
         _worktreeEnumerator = worktreeEnumerator ?? throw new ArgumentNullException(nameof(worktreeEnumerator));
         _recentContexts = recentContexts ?? throw new ArgumentNullException(nameof(recentContexts));
-        _prefilledRepoPath = prefilledRepoPath;
+        _sharedRepoPath = prefilledRepoPath;
         _seedPullRequestUrl = seedPullRequestUrl;
         Providers = registry.Providers;
-
         if (Providers.Count == 0)
-        {
             throw new ArgumentException("DiffModeRegistry must have at least one provider.", nameof(registry));
-        }
 
-        _tcs = new TaskCompletionSource<DiffLaunchSource?>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-
-        // Honor the caller-supplied initial selection (in v1 used to
-        // restore the previously-used mode per-session); fall back to
-        // the first registered provider so the dialog always opens with
-        // some form visible.
-        _selectedProvider = Providers[0];
-        if (initialProviderId is not null)
-        {
-            foreach (var p in Providers)
-            {
-                if (string.Equals(p.Id, initialProviderId, StringComparison.Ordinal))
-                {
-                    _selectedProvider = p;
-                    break;
-                }
-            }
-        }
-
-        AttachFormHandlers(CurrentForm);
+        Tasks = Providers.GroupBy(provider => provider.TaskName, StringComparer.Ordinal)
+            .Select(group => new NewDiffTask(group.Key, group.ToArray())).ToArray();
+        _selectedOption = Providers.FirstOrDefault(provider =>
+            string.Equals(provider.Id, initialProviderId, StringComparison.Ordinal)) ?? Tasks[0].DefaultOption;
+        _selectedTask = Tasks.First(task => task.Options.Contains(_selectedOption));
+        _selectedTask.LastOption = _selectedOption;
+        _tcs = new TaskCompletionSource<DiffLaunchSource?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CurrentForm = GetForm(_selectedOption);
+        CurrentForm.PropertyChanged += OnFormPropertyChanged;
     }
 
-    /// <summary>
-    /// Completes with the chosen launch source on OK, or <c>null</c>
-    /// on Cancel (or when the dialog is force-closed by cancellation).
-    /// </summary>
     public Task<DiffLaunchSource?> Completion => _tcs.Task;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CurrentForm))]
-    [NotifyPropertyChangedFor(nameof(IsOkEnabled))]
-    private IDiffModeProvider _selectedProvider;
-
-    partial void OnSelectedProviderChanged(IDiffModeProvider? oldValue, IDiffModeProvider newValue)
+    /// <summary>Null or stale binding updates do not change the active task.</summary>
+    public NewDiffTask SelectedTask
     {
-        if (oldValue is not null && _formCache.TryGetValue(oldValue, out var oldForm))
+        get => _selectedTask;
+        set
         {
-            oldForm.PropertyChanged -= OnFormPropertyChanged;
-        }
-        AttachFormHandlers(CurrentForm);
-        OkCommand.NotifyCanExecuteChanged();
-    }
-
-    /// <summary>The form bound into the dialog's right pane. Cached per provider.</summary>
-    public NewDiffFormViewModelBase CurrentForm
-    {
-        get
-        {
-            if (!_formCache.TryGetValue(SelectedProvider, out var form))
-            {
-                var deps = new FormDependencies(
-                    _validator, _refEnumerator, _worktreeEnumerator, _recentContexts,
-                    _prefilledRepoPath, _seedPullRequestUrl);
-                form = SelectedProvider.CreateForm(deps);
-                _formCache[SelectedProvider] = form;
-            }
-            return form;
+            if (value is null || !Tasks.Contains(value) || ReferenceEquals(value, _selectedTask)) return;
+            Select(value, value.LastOption ?? value.DefaultOption);
         }
     }
 
+    /// <summary>Null or stale provider updates do not change the active option.</summary>
+    public IDiffModeProvider SelectedOption
+    {
+        get => _selectedOption;
+        set
+        {
+            if (value is null || !SelectedTask.Options.Contains(value)) return;
+            Select(SelectedTask, value);
+        }
+    }
+
+    /// <summary>Provider selected by the active task and option.</summary>
+    public IDiffModeProvider SelectedProvider
+    {
+        get => SelectedOption;
+        set
+        {
+            if (value is null || !Providers.Contains(value)) return;
+            Select(Tasks.First(task => task.Options.Contains(value)), value);
+        }
+    }
+
+    public NewDiffFormViewModelBase CurrentForm { get; private set; }
     public bool IsOkEnabled => CurrentForm.IsValid;
 
     [RelayCommand(CanExecute = nameof(IsOkEnabled))]
     private void Ok()
     {
-        if (!CurrentForm.IsValid) return;
-        var source = CurrentForm.BuildLaunchSource();
-        _tcs.TrySetResult(source);
+        if (CurrentForm.IsValid) _tcs.TrySetResult(CurrentForm.BuildLaunchSource());
     }
 
     [RelayCommand]
     private void Cancel() => _tcs.TrySetResult(null);
 
-    /// <summary>
-    /// Force-cancel the dialog from outside (e.g. the view's
-    /// <c>Closing</c> handler when the user hits the [X] window button).
-    /// Idempotent.
-    /// </summary>
     public void ForceCancel() => _tcs.TrySetResult(null);
 
-    private void AttachFormHandlers(NewDiffFormViewModelBase form)
+    private void Select(NewDiffTask task, IDiffModeProvider option)
     {
-        form.PropertyChanged -= OnFormPropertyChanged;
-        form.PropertyChanged += OnFormPropertyChanged;
+        if (ReferenceEquals(option, _selectedOption)) return;
+        CurrentForm.PropertyChanged -= OnFormPropertyChanged;
+        if (CurrentForm is LocalRepoFormViewModelBase localForm) _sharedRepoPath = localForm.RepoPath;
+        bool taskChanged = !ReferenceEquals(task, _selectedTask);
+        _selectedTask = task;
+        _selectedOption = option;
+        task.LastOption = option;
+        CurrentForm = GetForm(option);
+        CurrentForm.PropertyChanged += OnFormPropertyChanged;
+        if (taskChanged) OnPropertyChanged(nameof(SelectedTask));
+        OnPropertyChanged(nameof(SelectedOption));
+        OnPropertyChanged(nameof(SelectedProvider));
+        OnPropertyChanged(nameof(CurrentForm));
+        OnPropertyChanged(nameof(IsOkEnabled));
+        OkCommand.NotifyCanExecuteChanged();
+    }
+
+    private NewDiffFormViewModelBase GetForm(IDiffModeProvider provider)
+    {
+        if (!_formCache.TryGetValue(provider, out var form))
+        {
+            var dependencies = new FormDependencies(
+                _validator, _refEnumerator, _worktreeEnumerator, _recentContexts,
+                _sharedRepoPath, _seedPullRequestUrl);
+            form = provider.CreateForm(dependencies);
+            _formCache[provider] = form;
+        }
+        else if (form is LocalRepoFormViewModelBase localForm
+                 && !string.Equals(localForm.RepoPath, _sharedRepoPath, StringComparison.Ordinal))
+        {
+            localForm.RepoPath = _sharedRepoPath ?? string.Empty;
+        }
+        return form;
     }
 
     private void OnFormPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // Any form-property change might shift validity; cheaper to
-        // unconditionally re-notify than to filter property names and
-        // forget to update the list when a form adds a new field.
         OnPropertyChanged(nameof(IsOkEnabled));
         OkCommand.NotifyCanExecuteChanged();
     }

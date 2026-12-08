@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using DiffViewer.Models;
 using DiffViewer.Services;
 using DiffViewer.ViewModels;
@@ -145,6 +146,91 @@ public class NewDiffDialogViewModelTests
         ((WorkingTreeVsHeadFormViewModel)vm.CurrentForm).RepoPath = @"C:\new";
 
         changes.Should().Contain(nameof(NewDiffDialogViewModel.IsOkEnabled));
+    }
+
+    [Fact]
+    public void Tasks_ExposeFourGroupsAndPreserveProviderSubmodes()
+    {
+        var vm = MakeVm();
+
+        vm.Tasks.Select(task => task.DisplayName).Should().Equal(
+            "Working changes", "Branches and commits", "View stash", "GitHub pull request");
+        vm.Tasks[0].Options.Select(option => option.DisplayName).Should().Equal(
+            "Current commit (HEAD)", "Another branch or commit");
+        vm.Tasks[1].Options.Select(option => option.DisplayName).Should().Equal(
+            "Compare two revisions", "Since the branches diverged (merge base)");
+        vm.Tasks[0].HasOptions.Should().BeTrue();
+        vm.Tasks[2].HasOptions.Should().BeFalse();
+    }
+
+    [Fact]
+    public void SwitchingTasks_PreservesSelectedSubmodeAndFormInput()
+    {
+        var vm = MakeVm();
+        vm.SelectedOption = vm.Tasks[0].Options[1];
+        var workingCommit = (WorkingTreeVsCommitFormViewModel)vm.CurrentForm;
+        workingCommit.CommitIsh = "feature";
+
+        vm.SelectedTask = vm.Tasks[1];
+        vm.SelectedOption = vm.Tasks[1].Options[1];
+        vm.SelectedTask = vm.Tasks[0];
+
+        vm.SelectedOption.Should().BeSameAs(vm.Tasks[0].Options[1]);
+        vm.CurrentForm.Should().BeSameAs(workingCommit);
+        workingCommit.CommitIsh.Should().Be("feature");
+    }
+
+    [Fact]
+    public void LocalForms_ShareRepoPathAcrossTaskSwitches()
+    {
+        var vm = MakeVm(prefilledRepoPath: @"C:\first");
+        ((WorkingTreeVsHeadFormViewModel)vm.CurrentForm).RepoPath = @"C:\edited";
+
+        vm.SelectedTask = vm.Tasks[1];
+        var commitForm = (CommitVsCommitFormViewModel)vm.CurrentForm;
+        commitForm.RepoPath.Should().Be(@"C:\edited");
+        commitForm.RepoPath = @"C:\second";
+
+        vm.SelectedTask = vm.Tasks[0];
+        ((WorkingTreeVsHeadFormViewModel)vm.CurrentForm).RepoPath.Should().Be(@"C:\second");
+    }
+
+    [Fact]
+    public void NullOrStaleTaskAndOptionUpdates_DoNotChangeSelection()
+    {
+        var vm = MakeVm();
+        var selectedTask = vm.SelectedTask;
+        var selectedOption = vm.SelectedOption;
+
+        vm.SelectedTask = null!;
+        vm.SelectedTask = new NewDiffTask("stale", System.Array.Empty<IDiffModeProvider>());
+        vm.SelectedOption = null!;
+        vm.SelectedOption = new WorkingTreeVsCommitProvider();
+
+        vm.SelectedTask.Should().BeSameAs(selectedTask);
+        vm.SelectedOption.Should().BeSameAs(selectedOption);
+    }
+
+    [Fact]
+    public void PartialRegistry_UsesAvailableBuiltInAndKeepsCustomProvider()
+    {
+        var custom = new WorkingTreeVsHeadProvider();
+        var customProvider = new CustomProvider();
+        var registry = new DiffModeRegistry(new IDiffModeProvider[] { custom, customProvider });
+        var vm = new NewDiffDialogViewModel(registry, new FakeValidator(), new StubRefEnumerator(),
+            new StubWorktreeEnumerator(), new NullRecentContextsService());
+
+        vm.Tasks.Should().Contain(task => task.DisplayName == "Working changes");
+        vm.Tasks.Should().Contain(task => task.DisplayName == "Custom comparison");
+        vm.SelectedProvider.Should().BeSameAs(custom);
+    }
+
+    private sealed class CustomProvider : IDiffModeProvider
+    {
+        public string Id => "custom.comparison";
+        public string DisplayName => "Custom comparison";
+        public NewDiffFormViewModelBase CreateForm(FormDependencies dependencies)
+            => new WorkingTreeVsHeadFormViewModel(dependencies);
     }
 
     [Fact]

@@ -10,7 +10,7 @@
         Background="{DynamicResource SurfaceBrush}"
         Foreground="{DynamicResource TextBrush}"
         Title="{Binding Title}"
-        Width="640" Height="420"
+        Width="700" Height="460"
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
         ResizeMode="NoResize">
@@ -38,7 +38,7 @@
             <StackPanel>
                 <vw:RepoPathField/>
 
-                <TextBlock Text="Commit-ish (e.g. main, HEAD~3, &lt;sha&gt;)"
+                <TextBlock Text="Branch or commit (e.g. main or HEAD~3)"
                            Style="{StaticResource FieldLabel}"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -69,7 +69,7 @@
             <StackPanel>
                 <vw:RepoPathField/>
 
-                <TextBlock Text="Base commit-ish"
+                <TextBlock Text="Left branch or commit"
                            Style="{StaticResource FieldLabel}"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -90,7 +90,7 @@
                                   PlacementTarget="{Binding ElementName=BasePickToggle}"/>
                 </Grid>
 
-                <TextBlock Text="Compare commit-ish"
+                <TextBlock Text="Right branch or commit"
                            Style="{StaticResource FieldLabel}"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -120,7 +120,7 @@
             <StackPanel>
                 <vw:RepoPathField/>
 
-                <TextBlock Text="Branch (e.g. feature/x)"
+                <TextBlock Text="Branch to review (e.g. feature/x)"
                            Style="{StaticResource FieldLabel}"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -141,7 +141,7 @@
                                   PlacementTarget="{Binding ElementName=BranchPickToggle}"/>
                 </Grid>
 
-                <TextBlock Text="Merge-base partner (e.g. origin/main, master)"
+                <TextBlock Text="Base branch (e.g. origin/main)"
                            Style="{StaticResource FieldLabel}"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -162,7 +162,7 @@
                                   PlacementTarget="{Binding ElementName=PartnerPickToggle}"/>
                 </Grid>
 
-                <TextBlock Text="Compares the branch tip against the most recent common ancestor it shares with the partner ref. Additions show as right-only — the standard PR-review shape."
+                <TextBlock Text="Shows changes on the branch to review since it diverged from the base branch."
                            Margin="0,10,0,0" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap"/>
             </StackPanel>
         </DataTemplate>
@@ -266,11 +266,12 @@
             </Grid>
         </Border>
 
-        <!-- Left rail: mode picker. -->
-        <Border DockPanel.Dock="Left" Width="200" Margin="0,0,12,0"
+        <Border DockPanel.Dock="Left" Width="175" Margin="0,0,12,0"
                 BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0" Padding="0,0,12,0">
-            <ListBox ItemsSource="{Binding Providers}"
-                     SelectedItem="{Binding SelectedProvider, Mode=TwoWay}"
+            <ListBox AutomationProperties.Name="Comparison task"
+                     ItemsSource="{Binding Tasks}"
+                     SelectedItem="{Binding SelectedTask, Mode=TwoWay}"
+                     IsSynchronizedWithCurrentItem="False"
                      BorderThickness="0">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
@@ -280,7 +281,20 @@
             </ListBox>
         </Border>
 
-        <!-- Right pane: per-mode form (implicit DataTemplate match). -->
-        <ContentControl Content="{Binding CurrentForm}"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <StackPanel Margin="0,0,0,10"
+                            Visibility="{Binding SelectedTask.HasOptions, Converter={StaticResource BoolToVis}}">
+                    <Label Content="Comparison _method" Target="{Binding ElementName=ComparisonMethod}"
+                           Padding="0,0,0,3" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    <ComboBox x:Name="ComparisonMethod" Padding="4,3"
+                              ItemsSource="{Binding SelectedTask.Options}"
+                              DisplayMemberPath="DisplayName"
+                              SelectedItem="{Binding SelectedOption, Mode=TwoWay}"
+                              IsSynchronizedWithCurrentItem="False"/>
+                </StackPanel>
+                <ContentControl Content="{Binding CurrentForm}"/>
+            </StackPanel>
+        </ScrollViewer>
     </DockPanel>
 </Window>

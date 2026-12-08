@@ -6,8 +6,10 @@ namespace DiffViewer.Services;
 public sealed class WorkingTreeVsHeadProvider : IDiffModeProvider
 {
     public const string ProviderId = "local.working-tree-vs-head";
+    public const string Task = "Working changes";
     public string Id => ProviderId;
-    public string DisplayName => "Working tree vs HEAD";
+    public string TaskName => Task;
+    public string DisplayName => "Current commit (HEAD)";
 
     public NewDiffFormViewModelBase CreateForm(FormDependencies deps)
         => new WorkingTreeVsHeadFormViewModel(deps);
@@ -18,7 +20,8 @@ public sealed class WorkingTreeVsCommitProvider : IDiffModeProvider
 {
     public const string ProviderId = "local.working-tree-vs-commit";
     public string Id => ProviderId;
-    public string DisplayName => "Working tree vs commit";
+    public string TaskName => WorkingTreeVsHeadProvider.Task;
+    public string DisplayName => "Another branch or commit";
 
     public NewDiffFormViewModelBase CreateForm(FormDependencies deps)
         => new WorkingTreeVsCommitFormViewModel(deps);
@@ -28,8 +31,10 @@ public sealed class WorkingTreeVsCommitProvider : IDiffModeProvider
 public sealed class CommitVsCommitProvider : IDiffModeProvider
 {
     public const string ProviderId = "local.commit-vs-commit";
+    public const string Task = "Branches and commits";
     public string Id => ProviderId;
-    public string DisplayName => "Commit vs commit";
+    public string TaskName => Task;
+    public string DisplayName => "Compare two revisions";
 
     public NewDiffFormViewModelBase CreateForm(FormDependencies deps)
         => new CommitVsCommitFormViewModel(deps);
@@ -42,7 +47,8 @@ public sealed class BranchVsMergeBaseProvider : IDiffModeProvider
 {
     public const string ProviderId = "local.branch-vs-merge-base";
     public string Id => ProviderId;
-    public string DisplayName => "Branch vs merge-base";
+    public string TaskName => CommitVsCommitProvider.Task;
+    public string DisplayName => "Since the branches diverged (merge base)";
 
     public NewDiffFormViewModelBase CreateForm(FormDependencies deps)
         => new BranchVsMergeBaseFormViewModel(deps);

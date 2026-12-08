@@ -12,6 +12,9 @@ individual hunks.
   and show-whitespace (Ctrl+Shift+W) toggles.
 - Three launch contexts: **working tree vs HEAD**, **working tree vs any
   commit**, or **two arbitrary commits**.
+- **New diff** groups comparisons into working changes, branches and commits,
+  stashes, and GitHub pull requests. For branches and commits, choose whether
+  to compare two revisions directly or see a branch's changes since it diverged.
 - **Review a GitHub pull request** by passing its URL on the command line
   (e.g. `DiffViewer.exe https://github.com/owner/repo/pull/123`). See
   [Pull request review](#pull-request-review) below for setup.

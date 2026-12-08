@@ -9,13 +9,7 @@ public class DiffModeRegistryTests
     [Fact]
     public void BuildDefault_ListsSixProvidersInExpectedOrder()
     {
-        // Order is part of the contract — it's what the dialog's
-        // left-rail ListBox renders top-to-bottom. "Working tree vs
-        // HEAD" leads as the cheapest interaction; the local
-        // comparison family stays grouped (including "View stash");
-        // "Branch vs merge-base" (the dominant PR-style workflow)
-        // lives alongside the local family above the cross-network
-        // GitHub-PR mode.
+        // New diff uses this order for both the task list and each task's choices.
         var registry = DiffModeRegistry.BuildDefault();
 
         registry.Providers.Should().HaveCount(6);
