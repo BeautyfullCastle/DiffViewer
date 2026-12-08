@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using DiffViewer.Utility;
 using FluentAssertions;
 using Xunit;
@@ -20,10 +21,9 @@ public class RelativeTimeFormatterTests
 
     [Fact] public void LessThan7Days_DayOfWeek()
     {
-        var label = RelativeTimeFormatter.Format(Now.AddDays(-2), Now);
-        // Day-of-week is locale-sensitive; just assert it's a short token, not the date.
-        label.Length.Should().BeInRange(2, 4);
-        label.Should().NotContain("ago");
+        var timestamp = Now.AddDays(-2);
+        var expected = CultureInfo.CurrentCulture.DateTimeFormat.GetAbbreviatedDayName(timestamp.LocalDateTime.DayOfWeek);
+        RelativeTimeFormatter.Format(timestamp, Now).Should().Be(expected);
     }
 
     [Fact] public void SameYearOlder_MonthDay()
