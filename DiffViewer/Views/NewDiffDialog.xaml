@@ -23,15 +23,6 @@
         <Style TargetType="TextBox" x:Key="FieldInput">
             <Setter Property="Padding" Value="4,3"/>
         </Style>
-        <!-- "Pick…" ToggleButton next to each commit-ish input. Looks
-             like a small button; its IsChecked state drives the
-             adjacent RefPicker.IsOpen so click toggles the popup. -->
-        <Style TargetType="ToggleButton" x:Key="PickToggle">
-            <Setter Property="Margin" Value="6,0,0,0"/>
-            <Setter Property="Padding" Value="10,4"/>
-            <Setter Property="Content" Value="Pick…"/>
-            <Setter Property="MinWidth" Value="60"/>
-        </Style>
 
         <!-- "Working tree vs HEAD" form. -->
         <DataTemplate DataType="{x:Type vm:WorkingTreeVsHeadFormViewModel}">
@@ -59,7 +50,8 @@
                              Text="{Binding CommitIsh, UpdateSourceTrigger=PropertyChanged}"/>
                     <ToggleButton Grid.Column="1"
                                   x:Name="CommitIshPickToggle"
-                                  Style="{StaticResource PickToggle}"
+                                  Content="Pick…" MinWidth="60"
+                                  Margin="6,0,0,0" Padding="10,4"
                                   IsEnabled="{Binding CommitIshPicker.IsEnabled}"/>
                     <vw:RefPicker Grid.Column="1"
                                   DataContext="{Binding CommitIshPicker}"
@@ -89,7 +81,8 @@
                              Text="{Binding BaseCommit, UpdateSourceTrigger=PropertyChanged}"/>
                     <ToggleButton Grid.Column="1"
                                   x:Name="BasePickToggle"
-                                  Style="{StaticResource PickToggle}"
+                                  Content="Pick…" MinWidth="60"
+                                  Margin="6,0,0,0" Padding="10,4"
                                   IsEnabled="{Binding BaseCommitPicker.IsEnabled}"/>
                     <vw:RefPicker Grid.Column="1"
                                   DataContext="{Binding BaseCommitPicker}"
@@ -109,7 +102,8 @@
                              Text="{Binding CompareCommit, UpdateSourceTrigger=PropertyChanged}"/>
                     <ToggleButton Grid.Column="1"
                                   x:Name="ComparePickToggle"
-                                  Style="{StaticResource PickToggle}"
+                                  Content="Pick…" MinWidth="60"
+                                  Margin="6,0,0,0" Padding="10,4"
                                   IsEnabled="{Binding CompareCommitPicker.IsEnabled}"/>
                     <vw:RefPicker Grid.Column="1"
                                   DataContext="{Binding CompareCommitPicker}"
@@ -138,7 +132,8 @@
                              Text="{Binding Branch, UpdateSourceTrigger=PropertyChanged}"/>
                     <ToggleButton Grid.Column="1"
                                   x:Name="BranchPickToggle"
-                                  Style="{StaticResource PickToggle}"
+                                  Content="Pick…" MinWidth="60"
+                                  Margin="6,0,0,0" Padding="10,4"
                                   IsEnabled="{Binding BranchPicker.IsEnabled}"/>
                     <vw:RefPicker Grid.Column="1"
                                   DataContext="{Binding BranchPicker}"
@@ -158,7 +153,8 @@
                              Text="{Binding MergeBasePartner, UpdateSourceTrigger=PropertyChanged}"/>
                     <ToggleButton Grid.Column="1"
                                   x:Name="PartnerPickToggle"
-                                  Style="{StaticResource PickToggle}"
+                                  Content="Pick…" MinWidth="60"
+                                  Margin="6,0,0,0" Padding="10,4"
                                   IsEnabled="{Binding MergeBasePartnerPicker.IsEnabled}"/>
                     <vw:RefPicker Grid.Column="1"
                                   DataContext="{Binding MergeBasePartnerPicker}"
