@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using DiffViewer.Models;
 using DiffViewer.ViewModels;
+using DiffViewer.Views;
 
 namespace DiffViewer.Services;
 
@@ -22,6 +23,8 @@ internal sealed class WindowCommands(MainWindowCoordinator coordinator, ISetting
                 return WindowCapture.Save(System.Windows.Application.Current.MainWindow, args[1]);
             case "settings":
                 return WindowSettingsCommand.Execute(args, settings, coordinator.Current as MainViewModel);
+            case "update":
+                return await AnswerUpdatePromptAsync(args);
             case "compare":
                 return await CompareAsync(args, ct).ConfigureAwait(true);
             case "refs":
@@ -82,6 +85,37 @@ internal sealed class WindowCommands(MainWindowCoordinator coordinator, ISetting
 
     private MainViewModel RequireViewModel() => coordinator.Current as MainViewModel
         ?? throw new InvalidOperationException("No repository comparison is active.");
+
+    private static async Task<object> AnswerUpdatePromptAsync(string[] args)
+    {
+        RequireCount(args, 2);
+        var action = args[1].ToLowerInvariant();
+        var prompt = System.Windows.Application.Current?.MainWindow?.OwnedWindows
+            .OfType<UpdatePromptWindow>().FirstOrDefault(window => window.IsVisible);
+        var notification = prompt?.DataContext as UpdateNotificationViewModel;
+        if (action == "status")
+            return new { promptOpen = prompt is not null, version = notification?.PendingVersion };
+        if (action is not ("accept" or "later" or "skip"))
+            throw new ArgumentException("Update action must be status, accept, later, or skip.", nameof(args));
+        if (prompt is null || notification is null)
+            throw new InvalidOperationException("No update prompt is open.");
+
+        var version = notification.PendingVersion;
+        prompt.Close();
+        switch (action)
+        {
+            case "accept":
+                await notification.UpdateNowCommand.ExecuteAsync(null);
+                break;
+            case "later":
+                notification.LaterCommand.Execute(null);
+                break;
+            case "skip":
+                notification.SkipVersionCommand.Execute(null);
+                break;
+        }
+        return new { action, version, status = notification.StatusText };
+    }
 
     private object GetStatus(MainViewModel? vm)
     {

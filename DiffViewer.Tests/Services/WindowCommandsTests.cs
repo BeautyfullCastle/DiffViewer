@@ -23,6 +23,19 @@ public sealed class WindowCommandsTests : IDisposable
         Path.GetTempPath(), "DiffViewer.WindowCommandsTests", Guid.NewGuid().ToString("N"));
 
     [WpfFact]
+    public async Task UpdateCommands_RequireAnOpenOfferBeforeAcceptingIt()
+    {
+        var settings = CreateSettings("updates");
+        var commands = new WindowCommands(CreateCoordinator(settings), settings);
+        var status = JsonSerializer.SerializeToElement(
+            await commands.ExecuteAsync(["update", "status"], CancellationToken.None));
+        status.GetProperty("promptOpen").GetBoolean().Should().BeFalse();
+        status.GetProperty("version").ValueKind.Should().Be(JsonValueKind.Null);
+        var accept = () => commands.ExecuteAsync(["update", "accept"], CancellationToken.None);
+        await accept.Should().ThrowAsync<InvalidOperationException>().WithMessage("No update prompt is open.");
+    }
+
+    [WpfFact]
     public async Task ExecuteAsync_ReportsAndChangesCurrentComparison()
     {
         using var repository = new TempRepo();

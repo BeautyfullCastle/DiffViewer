@@ -79,6 +79,7 @@ internal static class WindowControlPipe
                 theme light|dark | zoom in|out|reset|<size> | view split|inline
                 settings get [key] | settings set <key> <value>
                 dialog left|right|settings|new|shortcuts|close
+                update status|accept|later|skip
                 """);
             return 0;
         }

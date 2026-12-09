@@ -5,6 +5,8 @@ tree against HEAD or any commit, compare two arbitrary commits, jump
 between hunks with keyboard shortcuts, and stage / unstage / revert
 individual hunks.
 
+[Download the Windows x64 installer](https://github.com/BeautyfullCastle/DiffViewer/releases/latest/download/DiffViewer-Setup.exe) from the BeautyfullCastle fork.
+
 ## Features
 
 - **Side-by-side and inline** diff views (toggle with Ctrl+I), with optional
@@ -184,6 +186,7 @@ $window = Start-Process $viewer -ArgumentList '--repo "." --left HEAD~1 --right 
 | `settings get [key]` / `settings set <key> <value>` | Read saved settings or update one value. Strings and enum names accept plain text. Arrays and objects use JSON. |
 | `capture <new.png>` | Save the rendered window content as a new PNG, including an open dialog when present. |
 | `dialog left\|right\|settings\|new\|shortcuts\|close` | Open a side picker or dialog, or close it. While a picker is open, `capture` saves its contents. |
+| `update status\|accept\|later\|skip` | Read the offered version or answer the open update prompt. |
 
 Commands return JSON on standard output. Errors go to standard error and set a nonzero exit code.
 In PowerShell, pipe output to `Out-String` or `ConvertFrom-Json` to wait for the GUI executable.
@@ -250,19 +253,14 @@ may take a few extra seconds. Subsequent launches are fast.
 
 Two download options on the [Releases page]:
 
-1. **`DiffViewer-Setup.exe` (recommended).** Installs to
-   `%LocalAppData%\DiffViewer\`, adds a Start Menu shortcut, registers
-   `diffviewer` on your per-user `PATH` (see [Command line](#command-line)
-   below), and subscribes to **in-app auto-updates** (notification
-   banner when a new release ships; user opts in or out via Settings →
-   Updates). No admin / UAC prompt — Velopack installs per-user.
-2. **`DiffViewer-portable.exe`.** Single-file ~150 MB exe; double-click
-   to run, no install. Updates are **manual** — re-download from the
-   Releases page when a new version ships. Good for thumb-drive use,
-   restricted environments, or "just try it for five minutes."
-
-Both options are functionally identical app-side; the only difference
-is the install / update lifecycle.
+1. **DiffViewer-Setup.exe** installs the app for your Windows account, adds a
+   Start Menu shortcut, and puts `diffviewer` on your `PATH`. By default,
+   the app asks before downloading a new version from this fork. You can
+   update now, decide on a later launch, or skip that version. Change the
+   update mode in **Settings → Updates**.
+2. **DiffViewer-portable.exe** runs directly from the downloaded file.
+   Accepting an update opens the fork's release page. Download the new
+   portable executable there.
 
 Windows SmartScreen may show a warning the first time you launch
 either binary — click **More info** → **Run anyway**. Neither
@@ -280,7 +278,7 @@ diffviewer C:\path\to\repo       # diff a specific repo (working tree vs HEAD)
 diffviewer C:\path\to\repo HEAD~1  # working tree vs a commit
 ```
 
-The installer adds `%LocalAppData%\DiffViewer\current` to your per-user
+The installer adds `%LocalAppData%\BeautyfullCastle.DiffViewer\current` to your per-user
 `PATH`. Two notes:
 
 - **Open a new terminal** after installing — already-running terminals
@@ -323,5 +321,5 @@ commit history from DevTools was preserved via `git filter-repo`.
 
 [MIT](LICENSE).
 
-[Releases page]: https://github.com/geevensingh/DiffViewer/releases
+[Releases page]: https://github.com/BeautyfullCastle/DiffViewer/releases/latest
 [devtools]: https://github.com/geevensingh/DevTools
