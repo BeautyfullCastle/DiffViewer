@@ -13,6 +13,17 @@ body. Keep section headings exact and write notes in Markdown.
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-09
+
+### Added
+
+- Install the BeautyfullCastle fork on Windows x64 with `DiffViewer-Setup.exe`, or run `DiffViewer-portable.exe` directly.
+- The app checks this fork for updates. By default, it asks before downloading. Choose to update now, decide later, or skip a version.
+- Select **Left** or **Right** to compare local changes, commits, branches, and stashes. Browse either side without checking out a branch.
+- Back and Forward restore the previous comparison, file, and change. Use the toolbar, Alt+Left and Alt+Right, or mouse navigation buttons.
+- Choose a persistent dark theme in Settings. Use Ctrl+mouse wheel to zoom in split and inline views.
+- Control running windows from the CLI to choose files and revisions, navigate changes, refresh, and change settings.
+
 ## [1.10.0] - 2026-09-07
 
 ### Added
@@ -883,7 +894,8 @@ The binary is unsigned, so Windows SmartScreen may warn on first
 launch — click **"More info"** → **"Run anyway"**. Code signing is
 planned for a later release.
 
-[Unreleased]: https://github.com/geevensingh/DiffViewer/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/BeautyfullCastle/DiffViewer/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/BeautyfullCastle/DiffViewer/compare/v1.10.0...v1.11.0
 [1.7.0]: https://github.com/geevensingh/DiffViewer/compare/v1.6.0...v1.7.0
 [0.6.0]: https://github.com/geevensingh/DiffViewer/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/geevensingh/DiffViewer/compare/v0.4.0...v0.5.0
