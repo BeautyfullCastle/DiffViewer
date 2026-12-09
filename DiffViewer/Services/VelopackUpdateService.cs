@@ -26,7 +26,7 @@ namespace DiffViewer.Services;
 /// </summary>
 public sealed class VelopackUpdateService : IUpdateService
 {
-    private const string ReleasesUrl = "https://github.com/geevensingh/DiffViewer";
+    private const string ReleasesUrl = "https://github.com/BeautyfullCastle/DiffViewer";
 
     private readonly UpdateManager _mgr;
 
@@ -100,28 +100,13 @@ public sealed class VelopackUpdateService : IUpdateService
     public async Task DownloadAsync(UpdateCheckResult update, CancellationToken ct)
     {
         if (update.OpaqueHandle is not UpdateInfo info) return;
-        try
-        {
-            await _mgr.DownloadUpdatesAsync(info).ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
-            // Same posture as CheckAsync: swallow, retry next launch.
-        }
+        await _mgr.DownloadUpdatesAsync(info, progress: null, cancelToken: ct).ConfigureAwait(false);
     }
 
     public Task ApplyOnNextLaunchAsync(UpdateCheckResult update, CancellationToken ct)
     {
         if (update.OpaqueHandle is not UpdateInfo info) return Task.CompletedTask;
-        try
-        {
-            _mgr.WaitExitThenApplyUpdates(info);
-        }
-        catch (Exception)
-        {
-            // Worst case: user keeps the current version until next
-            // clean exit retries the whole flow.
-        }
+        _mgr.WaitExitThenApplyUpdates(info, silent: false, restart: false);
         return Task.CompletedTask;
     }
 }

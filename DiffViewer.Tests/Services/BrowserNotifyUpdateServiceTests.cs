@@ -36,14 +36,14 @@ public sealed class BrowserNotifyUpdateServiceTests
             currentVersion: new Version(1, 4, 0),
             responses: new[]
             {
-                ReleasesJson(new GhRelease("v1.5.0", "https://github.com/owner/repo/releases/tag/v1.5.0", Draft: false, Prerelease: false)),
+                ReleasesJson(new GhRelease("v1.5.0", "https://github.com/BeautyfullCastle/DiffViewer/releases/tag/v1.5.0", Draft: false, Prerelease: false)),
             });
 
         var result = await sut.CheckAsync(CancellationToken.None);
 
         result.IsAvailable.Should().BeTrue();
         result.Version.Should().Be("1.5.0");
-        result.OpaqueHandle.Should().Be("https://github.com/owner/repo/releases/tag/v1.5.0");
+        result.OpaqueHandle.Should().Be("https://github.com/BeautyfullCastle/DiffViewer/releases/tag/v1.5.0");
     }
 
     [Fact]
@@ -59,6 +59,53 @@ public sealed class BrowserNotifyUpdateServiceTests
         var result = await sut.CheckAsync(CancellationToken.None);
 
         result.Should().BeSameAs(UpdateCheckResult.NoUpdateAvailable);
+    }
+
+    [Fact]
+    public async Task CheckAsync_WhenCurrentVersionIsFirstStableForkRelease_ReturnsNoUpdate()
+    {
+        var sut = NewService(
+            currentVersion: new Version(1, 11, 0),
+            responses: new[]
+            {
+                ReleasesJson(new GhRelease("v1.11.0", "https://github.com/BeautyfullCastle/DiffViewer/releases/tag/v1.11.0", Draft: false, Prerelease: false)),
+            });
+
+        var result = await sut.CheckAsync(CancellationToken.None);
+
+        result.Should().BeSameAs(UpdateCheckResult.NoUpdateAvailable);
+    }
+
+    [Fact]
+    public async Task CheckAsync_WhenNewerPrereleaseFollowsFirstStableForkRelease_ReturnsAvailable()
+    {
+        var sut = NewService(
+            currentVersion: new Version(1, 11, 0),
+            includePreReleases: true,
+            responses: new[]
+            {
+                ReleasesJson(
+                    new GhRelease("v1.12.0-rc1", "https://github.com/BeautyfullCastle/DiffViewer/releases/tag/v1.12.0-rc1", Draft: false, Prerelease: true),
+                    new GhRelease("v1.11.0", "https://github.com/BeautyfullCastle/DiffViewer/releases/tag/v1.11.0", Draft: false, Prerelease: false)),
+            });
+
+        var result = await sut.CheckAsync(CancellationToken.None);
+
+        result.IsAvailable.Should().BeTrue();
+        result.Version.Should().Be("1.12.0");
+    }
+
+    [Fact]
+    public async Task CheckAsync_RequestsBeautyfullCastleReleaseFeed()
+    {
+        var handler = new FakeHttpHandler(new[] { ReleasesJson() });
+        using var http = new HttpClient(handler);
+        var sut = new BrowserNotifyUpdateService(http, new Version(1, 11, 0), includePreReleases: false);
+
+        await sut.CheckAsync(CancellationToken.None);
+
+        handler.RequestUris.Should().ContainSingle()
+            .Which.Should().Be(new Uri("https://api.github.com/repos/BeautyfullCastle/DiffViewer/releases?per_page=10"));
     }
 
     [Fact]
@@ -210,6 +257,41 @@ public sealed class BrowserNotifyUpdateServiceTests
     }
 
     [Fact]
+    public async Task ApplyOnNextLaunchAsync_WhenReleaseUrlIsMissing_OpensBeautyfullCastleLatestPage()
+    {
+        var launched = new List<string>();
+        using var http = new HttpClient(new FakeHttpHandler(Array.Empty<FakeResponse>()));
+        var sut = new BrowserNotifyUpdateService(
+            http, new Version(1, 11, 0), includePreReleases: false,
+            openUrl: url => launched.Add(url));
+
+        await sut.ApplyOnNextLaunchAsync(
+            new UpdateCheckResult { IsAvailable = true, Version = "1.12.0" },
+            CancellationToken.None);
+
+        launched.Should().ContainSingle()
+            .Which.Should().Be("https://github.com/BeautyfullCastle/DiffViewer/releases/latest");
+    }
+
+    [Fact]
+    public async Task ApplyOnNextLaunchAsync_WhenOpeningReleasePageFails_PropagatesError()
+    {
+        using var http = new HttpClient(new FakeHttpHandler(Array.Empty<FakeResponse>()));
+        var sut = new BrowserNotifyUpdateService(
+            http,
+            new Version(1, 11, 0),
+            includePreReleases: false,
+            openUrl: _ => throw new InvalidOperationException("Browser launch failed."));
+
+        var act = async () => await sut.ApplyOnNextLaunchAsync(
+            new UpdateCheckResult { IsAvailable = true, Version = "1.12.0" },
+            CancellationToken.None);
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("Browser launch failed.");
+    }
+
+    [Fact]
     public async Task DownloadAsync_IsAlwaysANoOp()
     {
         var sut = NewService(new Version(1, 0, 0), responses: Array.Empty<FakeResponse>());
@@ -331,6 +413,7 @@ public sealed class BrowserNotifyUpdateServiceTests
         private readonly Queue<FakeResponse> _responses;
 
         public int SendCount { get; private set; }
+        public List<Uri?> RequestUris { get; } = new();
 
         public FakeHttpHandler(IEnumerable<FakeResponse> responses)
         {
@@ -340,6 +423,7 @@ public sealed class BrowserNotifyUpdateServiceTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             SendCount++;
+            RequestUris.Add(request.RequestUri);
             if (_responses.Count == 0)
             {
                 // Simulate a network outage for tests that want it.

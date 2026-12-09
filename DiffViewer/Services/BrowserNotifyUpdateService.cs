@@ -39,8 +39,8 @@ namespace DiffViewer.Services;
 /// </summary>
 public sealed class BrowserNotifyUpdateService : IUpdateService
 {
-    private const string GitHubApiUrl = "https://api.github.com/repos/geevensingh/DiffViewer/releases";
-    private const string GitHubReleasesPageUrl = "https://github.com/geevensingh/DiffViewer/releases/latest";
+    private const string GitHubApiUrl = "https://api.github.com/repos/BeautyfullCastle/DiffViewer/releases";
+    private const string GitHubReleasesPageUrl = "https://github.com/BeautyfullCastle/DiffViewer/releases/latest";
 
     private readonly HttpClient _http;
     private readonly Version _currentVersion;
@@ -147,14 +147,13 @@ public sealed class BrowserNotifyUpdateService : IUpdateService
         if (!update.IsAvailable) return Task.CompletedTask;
         var url = update.OpaqueHandle as string;
         if (string.IsNullOrEmpty(url)) url = GitHubReleasesPageUrl;
-        try { _openUrl(url); }
-        catch (Exception) { /* best-effort */ }
+        _openUrl(url);
         return Task.CompletedTask;
     }
 
     private static void OpenUrlInDefaultBrowser(string url)
     {
-        Process.Start(new ProcessStartInfo
+        using var browser = Process.Start(new ProcessStartInfo
         {
             FileName = url,
             UseShellExecute = true,
