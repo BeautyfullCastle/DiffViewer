@@ -1,8 +1,16 @@
 using System.IO;
 using System.Text.Json;
+using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Threading;
 using DiffViewer.Models;
 using DiffViewer.Services;
 using DiffViewer.ViewModels;
+using DiffViewer.Views;
 using DiffViewer.Utility;
 using FluentAssertions;
 using Xunit;
@@ -74,6 +82,95 @@ public sealed class WindowCommandsTests : IDisposable
         compared.Should().NotBeNull();
 
         await coordinator.DisposeCurrentAsync();
+    }
+
+    [WpfFact]
+    public async Task SideCommands_ListChoicesAndRestoreThePreviousSelection()
+    {
+        using var repository = new TempRepo();
+        repository.WriteFile("one.txt", "first\n");
+        var first = repository.InitialCommit();
+        repository.CreateBranch("release", first);
+        repository.WriteFile("one.txt", "second\n");
+        repository.Commit("second");
+        repository.WriteFile("one.txt", "local\n");
+        var settings = CreateSettings("sides");
+        var coordinator = CreateCoordinator(settings);
+        var commands = new WindowCommands(coordinator, settings);
+        async Task<JsonElement> Run(params string[] args) =>
+            JsonSerializer.SerializeToElement(await commands.ExecuteAsync(args, CancellationToken.None));
+        try
+        {
+            await coordinator.StartFromParsedAsync(new(repository.Path, new DiffSide.CommitIsh("HEAD"), new DiffSide.WorkingTree()));
+            await Run("select", "one.txt");
+            var refs = await Run("refs");
+            refs.GetProperty("LocalBranches").EnumerateArray().Select(row => row.GetProperty("FriendlyName").GetString())
+                .Should().Contain("release");
+            (await Run("commits", "HEAD")).GetArrayLength().Should().Be(2);
+            var changed = await Run("side", "right", "release");
+            changed.GetProperty("left").GetString().Should().Be("HEAD");
+            changed.GetProperty("right").GetString().Should().Be("release");
+            var back = await Run("back");
+            back.GetProperty("right").GetString().Should().Be("<working-tree>");
+            back.GetProperty("selectedPath").GetString().Should().Be("one.txt");
+            var invalid = () => Run("side", "left", "WORKING");
+            await invalid.Should().ThrowAsync<ArgumentException>();
+            (await Run("forward")).GetProperty("right").GetString().Should().Be("release");
+        }
+        finally { await coordinator.DisposeCurrentAsync(); }
+    }
+
+    [WpfFact]
+    public async Task WorkingSideHeader_OpensCommitHistoryAndChangesOnlyThatSide()
+    {
+        using var repository = new TempRepo();
+        repository.WriteFile("one.txt", "first\n");
+        var commit = repository.InitialCommit();
+        var coordinator = CreateCoordinator(CreateSettings("picker"));
+        var right = new CommitMetadataHeaderRow { SideLabel = "Right", Side = new DiffSide.WorkingTree() };
+        var window = new Window
+        {
+            Tag = coordinator, Content = right, Width = 400, Height = 120,
+            Opacity = 0, ShowActivated = false, ShowInTaskbar = false,
+        };
+        try
+        {
+            await coordinator.StartFromParsedAsync(new(repository.Path, new DiffSide.CommitIsh("HEAD"), new DiffSide.WorkingTree()));
+            window.Show();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var selector = (ToggleButton)right.FindName("Selector");
+            ((IToggleProvider)new ToggleButtonAutomationPeer(selector).GetPattern(PatternInterface.Toggle)).Toggle();
+            var popup = (Popup)right.FindName("PickerPopup");
+            await WaitForAsync(() => popup.IsOpen && Descendants<Button>(popup.Child)
+                .Any(button => button.CommandParameter is ComparisonCommitEntry && button.IsVisible));
+            var row = Descendants<Button>(popup.Child).Single(button => button.CommandParameter is ComparisonCommitEntry && button.IsVisible);
+            row.Command.Should().NotBeNull();
+            ((IInvokeProvider)new ButtonAutomationPeer(row).GetPattern(PatternInterface.Invoke)).Invoke();
+            await WaitForAsync(() => coordinator.Current is MainViewModel vm && vm.RightSide == new DiffSide.CommitIsh(commit.Sha));
+            ((MainViewModel)coordinator.Current!).LeftSide.Should().Be(new DiffSide.CommitIsh("HEAD"));
+            popup.IsOpen.Should().BeFalse();
+        }
+        finally
+        {
+            window.Close();
+            await coordinator.DisposeCurrentAsync();
+        }
+    }
+
+    private static async Task WaitForAsync(Func<bool> predicate)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!predicate()) await Task.Delay(15, timeout.Token);
+    }
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match) yield return match;
+            foreach (var descendant in Descendants<T>(child)) yield return descendant;
+        }
     }
 
     [WpfFact]

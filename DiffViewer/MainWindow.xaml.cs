@@ -358,6 +358,18 @@ public partial class MainWindow : Window
         return FindDescendantCore<T>(this, name);
     }
 
+    internal CommitMetadataHeaderRow? OpenSidePicker =>
+        FindDescendant<CommitMetadataHeaderRow>("LeftHeader") is { IsPickerOpen: true } left ? left :
+        FindDescendant<CommitMetadataHeaderRow>("RightHeader") is { IsPickerOpen: true } right ? right : null;
+
+    internal void ShowSidePicker(bool isLeft)
+    {
+        var header = FindDescendant<CommitMetadataHeaderRow>(isLeft ? "LeftHeader" : "RightHeader")
+            ?? throw new InvalidOperationException("No repository comparison is active.");
+        if (OpenSidePicker is { } previous && previous != header) previous.IsPickerOpen = false;
+        header.IsPickerOpen = true;
+    }
+
     private static T? FindDescendantCore<T>(DependencyObject root, string? name) where T : DependencyObject
     {
         int count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);

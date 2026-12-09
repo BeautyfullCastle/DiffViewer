@@ -5,7 +5,7 @@ using DiffViewer.ViewModels;
 namespace DiffViewer.Views;
 
 /// <summary>
-/// Modal that opens when a user clicks a
+/// Modal that opens when a user clicks the SHA in a
 /// <see cref="CommitMetadataHeaderRow"/>. Shows the full author / date
 /// / SHA / message body for one side of the comparison, with a
 /// Copy-SHA button that runs the VM's command (which in turn writes

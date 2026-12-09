@@ -23,7 +23,7 @@ namespace DiffViewer.Tests;
 public class MainWindowCoordinatorTests
 {
     [Fact]
-    public async Task InitialLaunchAsync_ParseFailure_ShowsEmptyContextWithNewDiff()
+    public async Task InitialLaunchAsync_ParseFailure_ShowsRepositoryMenuGuidance()
     {
         var dialog = new FakeDialog();
         int? exitCode = null;
@@ -34,13 +34,13 @@ public class MainWindowCoordinatorTests
 
         // Three positional args > grammar limit → parse fails. With no
         // recents the coordinator now shows an empty-state shell with
-        // "New diff" guidance instead of shutting down.
+        // repository guidance instead of shutting down.
         var ok = await coordinator.InitialLaunchAsync(new[] { "C:\\nope1", "C:\\nope2", "C:\\nope3" });
 
         ok.Should().BeTrue();
         dialog.LastError.Should().BeNull();
         exitCode.Should().BeNull();
-        coordinator.Current.Should().BeOfType<EmptyContextViewModel>();
+        coordinator.Current.Should().BeOfType<EmptyContextViewModel>().Which.Message.Should().Contain("Repository");
     }
 
     [Fact]
@@ -752,7 +752,7 @@ public class MainWindowCoordinatorTests
         public DiffViewer.Models.DiffLaunchSource? NextResult { get; set; }
         public int Calls { get; private set; }
         public Task<DiffViewer.Models.DiffLaunchSource?> ShowAsync(
-            string? prefilledRepoPath, System.Threading.CancellationToken ct = default)
+            string? prefilledRepoPath, System.Threading.CancellationToken ct = default, string? initialProviderId = null)
         {
             Calls++;
             return Task.FromResult(NextResult);

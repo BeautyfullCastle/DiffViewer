@@ -73,10 +73,12 @@ internal static class WindowControlPipe
 
                 status | files | filter [text] | select <path> [layer] | refresh | capture <new.png>
                 next [change|file|section] | previous [change|file|section]
+                back | forward | refs | commits <branch-or-sha> [after-sha]
+                side left|right <commit-ish|WORKING>
                 compare --repo <path> --left <ref> --right <ref> [--file <path>]
                 theme light|dark | zoom in|out|reset|<size> | view split|inline
                 settings get [key] | settings set <key> <value>
-                dialog settings|new|shortcuts|close
+                dialog left|right|settings|new|shortcuts|close
                 """);
             return 0;
         }

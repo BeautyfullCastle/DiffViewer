@@ -259,6 +259,19 @@ public class RecentContextsViewModelTests
         host.LastPrefilledRepoPath.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(WorkingTreeVsHeadProvider.ProviderId)]
+    [InlineData(GitHubPullRequestProvider.ProviderId)]
+    public async Task RepositoryMenu_OpensTheRequestedComparisonMethod(string providerId)
+    {
+        var host = new FakeNewDiffDialogHost();
+        using var vm = new RecentContextsViewModel(new NullRecentContextsService(), new FakeSwitcher(), null, host);
+
+        await vm.NewDiffCommand.ExecuteAsync(providerId);
+
+        host.LastProviderId.Should().Be(providerId);
+    }
+
     private static RecentLaunchContext MakeContext(string repoPath, string commitRef)
     {
         var canonical = ContextIdentityFactory.CanonicalizeRepoPath(repoPath);
@@ -311,11 +324,13 @@ public class RecentContextsViewModelTests
         public DiffViewer.Models.DiffLaunchSource? NextResult { get; set; }
         public int Calls { get; private set; }
         public string? LastPrefilledRepoPath { get; private set; }
+        public string? LastProviderId { get; private set; }
         public Task<DiffViewer.Models.DiffLaunchSource?> ShowAsync(
-            string? prefilledRepoPath, CancellationToken ct = default)
+            string? prefilledRepoPath, CancellationToken ct = default, string? initialProviderId = null)
         {
             Calls++;
             LastPrefilledRepoPath = prefilledRepoPath;
+            LastProviderId = initialProviderId;
             return Task.FromResult(NextResult);
         }
     }

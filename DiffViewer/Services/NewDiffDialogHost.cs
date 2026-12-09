@@ -65,7 +65,8 @@ public sealed class NewDiffDialogHost : INewDiffDialogHost
         _ownerLookup = ownerLookup ?? throw new ArgumentNullException(nameof(ownerLookup));
     }
 
-    public Task<DiffLaunchSource?> ShowAsync(string? prefilledRepoPath, CancellationToken ct = default)
+    public Task<DiffLaunchSource?> ShowAsync(string? prefilledRepoPath, CancellationToken ct = default,
+        string? initialProviderId = null)
     {
         var (effectiveRepoPath, initialProviderIdOverride, clipboardPrUrl) =
             ComputeSeed(prefilledRepoPath, _clipboard, _recentContexts);
@@ -74,7 +75,7 @@ public sealed class NewDiffDialogHost : INewDiffDialogHost
         var vm = new NewDiffDialogViewModel(
             _registry, _validator, _refEnumerator, _worktreeEnumerator, _recentContexts,
             effectiveRepoPath,
-            initialProviderIdOverride ?? _lastProviderId,
+            initialProviderId ?? initialProviderIdOverride ?? _lastProviderId,
             clipboardPrUrl);
         var dialog = new NewDiffDialog(vm);
         if (owner is not null) dialog.Owner = owner;

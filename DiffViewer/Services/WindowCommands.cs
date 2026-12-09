@@ -24,6 +24,23 @@ internal sealed class WindowCommands(MainWindowCoordinator coordinator, ISetting
                 return WindowSettingsCommand.Execute(args, settings, coordinator.Current as MainViewModel);
             case "compare":
                 return await CompareAsync(args, ct).ConfigureAwait(true);
+            case "refs":
+                RequireCount(args, 1);
+                return await GetRefsAsync(RequireViewModel().RepoPath, ct);
+            case "commits":
+                if (args.Length is < 2 or > 3)
+                    throw new ArgumentException("Usage: commits <branch-or-sha> [after-sha]");
+                var historyRepo = RequireViewModel().RepoPath;
+                return await Task.Run(() => new LibGit2GitComparisonCatalog().EnumerateHistory(
+                    historyRepo, args[1], args.ElementAtOrDefault(2), ComparisonSidePickerViewModel.HistoryPageSize), ct);
+            case "side":
+                return await SetSideAsync(args, ct);
+            case "back":
+            case "forward":
+                RequireCount(args, 1);
+                var restored = command == "back" ? await coordinator.GoBackAsync(ct) : await coordinator.GoForwardAsync(ct);
+                if (!restored) throw new InvalidOperationException($"Cannot go {command} in this window's history.");
+                return GetStatus(coordinator.Current as MainViewModel);
             case "dialog":
                 return ExecuteDialog(args);
             case "status":
@@ -84,6 +101,8 @@ internal sealed class WindowCommands(MainWindowCoordinator coordinator, ISetting
             theme = settings.Current.Theme.ToString().ToLowerInvariant(),
             fontSize = vm?.DiffPane.FontSize ?? settings.Current.FontSize,
             isLoading = vm?.DiffPane.IsLoading ?? false,
+            canGoBack = coordinator.CanGoBack,
+            canGoForward = coordinator.CanGoForward,
             fileCount = vm?.FileList.FlatEntries.Count ?? 0,
         };
     }
@@ -154,6 +173,37 @@ internal sealed class WindowCommands(MainWindowCoordinator coordinator, ISetting
         return GetStatus(vm);
     }
 
+    private async Task<object> SetSideAsync(string[] args, CancellationToken ct)
+    {
+        RequireCount(args, 3);
+        var isLeft = args[1].ToLowerInvariant() switch
+        {
+            "left" => true,
+            "right" => false,
+            _ => throw new ArgumentException("Usage: side left|right <commit-ish|WORKING>"),
+        };
+        var current = RequireViewModel();
+        var reference = args[2];
+        if (reference.StartsWith("stash@{", StringComparison.Ordinal) && reference.EndsWith('}'))
+        {
+            var catalog = await GetRefsAsync(current.RepoPath, ct);
+            reference = catalog.Stashes.FirstOrDefault(stash => stash.SymbolicName == reference)?.TipSha
+                ?? throw new ArgumentException($"Cannot find stash '{reference}'.");
+        }
+        DiffSide chosen = string.Equals(reference, "WORKING", StringComparison.OrdinalIgnoreCase)
+            ? new DiffSide.WorkingTree() : new DiffSide.CommitIsh(reference);
+        if (!await coordinator.SwitchSideAsync(current, isLeft, chosen, branch: null, ct))
+            throw new InvalidOperationException("The comparison could not be loaded.");
+        return GetStatus(RequireViewModel());
+    }
+
+    private static async Task<ComparisonCatalogResult> GetRefsAsync(string repo, CancellationToken ct)
+    {
+        var catalog = await Task.Run(() => new LibGit2GitComparisonCatalog().Enumerate(repo), ct);
+        if (catalog.ErrorMessage is not null) throw new InvalidOperationException(catalog.ErrorMessage);
+        return catalog;
+    }
+
     private async Task<object> CompareAsync(string[] args, CancellationToken ct)
     {
         if (args.Length < 2)
@@ -184,6 +234,10 @@ internal sealed class WindowCommands(MainWindowCoordinator coordinator, ISetting
 
         switch (action)
         {
+            case "left":
+            case "right":
+                ((MainWindow)mainWindow).ShowSidePicker(action == "left");
+                return new { opened = action };
             case "settings":
                 var showSettings = RequireViewModel().ShowSettingsCommand;
                 dispatcher.BeginInvoke(new Action(() => showSettings.Execute(null)));
@@ -204,12 +258,17 @@ internal sealed class WindowCommands(MainWindowCoordinator coordinator, ISetting
                 dispatcher.BeginInvoke(new Action(() => _ = recents.NewDiffCommand.ExecuteAsync(null)));
                 return new { scheduled = "new" };
             case "close":
+                if (ownedDialog is null && mainWindow is MainWindow { OpenSidePicker: { } picker })
+                {
+                    picker.IsPickerOpen = false;
+                    return new { closed = picker.SideLabel };
+                }
                 if (ownedDialog is null)
                     throw new InvalidOperationException("No owned dialog is open.");
                 ownedDialog.Close();
                 return new { closed = ownedDialog.GetType().Name };
             default:
-                throw new ArgumentException("Dialog action must be settings, new, shortcuts, or close.", nameof(args));
+                throw new ArgumentException("Dialog action must be left, right, settings, new, shortcuts, or close.", nameof(args));
         }
     }
 

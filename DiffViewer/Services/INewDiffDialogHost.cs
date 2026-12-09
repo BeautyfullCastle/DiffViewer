@@ -30,5 +30,6 @@ public interface INewDiffDialogHost
     /// path field in the local-mode forms — typically the current
     /// context's repo path so "compare another two commits in this
     /// repo" is a one-field interaction.</param>
-    Task<DiffLaunchSource?> ShowAsync(string? prefilledRepoPath, CancellationToken ct = default);
+    Task<DiffLaunchSource?> ShowAsync(string? prefilledRepoPath, CancellationToken ct = default,
+        string? initialProviderId = null);
 }

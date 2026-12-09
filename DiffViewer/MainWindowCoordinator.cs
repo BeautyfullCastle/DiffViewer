@@ -49,6 +49,7 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
     private readonly Action<string>? _stderrWriter;
     private readonly SemaphoreSlim _switchGate = new(1, 1);
     private readonly NavigationHistory _navigationHistory = new();
+    private readonly Dictionary<(string Repo, bool Left, DiffSide Side), string> _browseBranches = new();
 
     private IShellViewModel? _current;
     private ContextScope? _currentScope;
@@ -326,10 +327,43 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
     /// the user is offered the chance to remove the failing entry from
     /// recents.</para>
     /// </summary>
-    public async Task<bool> SwitchContextAsync(
+    public Task<bool> SwitchContextAsync(
         ParsedCommandLine parsed,
         CancellationToken ct = default,
-        bool showFailureDialog = true)
+        bool showFailureDialog = true) =>
+        SwitchLocalContextAsync(parsed, ct, showFailureDialog, expected: null);
+
+    internal string? GetBrowseBranch(MainViewModel current, bool isLeft) =>
+        _browseBranches.GetValueOrDefault((current.RepoPath, isLeft, isLeft ? current.LeftSide : current.RightSide));
+
+    internal async Task<bool> SwitchSideAsync(MainViewModel current, bool isLeft, DiffSide chosen,
+        string? branch, CancellationToken ct = default)
+    {
+        if (!ReferenceEquals(current, Current)) return false;
+        var repoPath = current.RepoPath;
+        var left = isLeft ? chosen : current.LeftSide;
+        var right = isLeft ? current.RightSide : chosen;
+        if (left.IsWorkingTree && right.IsWorkingTree)
+            throw new ArgumentException("Choose a commit, branch, or stash on the other side first.");
+
+        if (left != current.LeftSide || right != current.RightSide)
+        {
+            if (chosen is DiffSide.CommitIsh commit && !await Task.Run(() =>
+                    new ProcessCommandLineEnvironment().TryResolveCommitIsh(repoPath, commit.Reference), ct))
+                throw new ArgumentException($"Cannot resolve '{commit.Reference}' in this repository.");
+
+            var comparison = new ParsedCommandLine(repoPath, left, right, current.FileList.SelectedEntry?.RepoRelativePath);
+            if (!await SwitchLocalContextAsync(comparison, ct, showFailureDialog: false, expected: current))
+                return false;
+        }
+
+        if (!string.IsNullOrEmpty(branch))
+            _browseBranches[(repoPath, isLeft, chosen)] = branch;
+        return true;
+    }
+
+    private async Task<bool> SwitchLocalContextAsync(ParsedCommandLine parsed, CancellationToken ct,
+        bool showFailureDialog, MainViewModel? expected)
     {
         ArgumentNullException.ThrowIfNull(parsed);
 
@@ -338,6 +372,7 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
         SwitchingStatus = $"Loading {DescribeRepo(parsed.RepoPath)}\u2026";
         try
         {
+            if (expected is not null && !ReferenceEquals(expected, Current)) return false;
             return await SwitchContextCoreAsync(
                 parsed,
                 review: null,
@@ -779,7 +814,7 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
         }
 
         // Cold-launch fallback: swap in an empty-state shell so the
-        // user can pick a recent from the dropdown or use "New diff" to
+        // user can pick a recent from the dropdown or use the Repository menu to
         // open a repository, rather than seeing the app immediately exit.
         var recents = new RecentContextsViewModel(
             _services.RecentContextsService,
@@ -788,8 +823,8 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
             _services.NewDiffDialogHost);
 
         string guidance = _services.RecentContextsService.Current.Count > 0
-            ? "Pick a recent context above, or use \u201cNew diff\u201d to open a repository."
-            : "Use \u201cNew diff\u201d to open a repository.";
+            ? "Pick a recent comparison above, or open another repository from the Repository menu."
+            : "Open a repository from the Repository menu.";
 
         var emptyVm = new EmptyContextViewModel(
             recents,

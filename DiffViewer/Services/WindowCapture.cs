@@ -13,7 +13,8 @@ internal static class WindowCapture
             throw new ArgumentException("Specify a PNG output path.");
 
         var visibleWindow = window.OwnedWindows.Cast<Window>().LastOrDefault(owned => owned.IsVisible) ?? window;
-        var content = (FrameworkElement)visibleWindow.Content;
+        var content = visibleWindow is MainWindow { OpenSidePicker: { } header }
+            ? header.PickerView : (FrameworkElement)visibleWindow.Content;
         content.UpdateLayout();
         var dpi = VisualTreeHelper.GetDpi(content);
         var image = new RenderTargetBitmap((int)Math.Ceiling(content.ActualWidth * dpi.DpiScaleX),

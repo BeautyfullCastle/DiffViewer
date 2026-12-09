@@ -173,17 +173,27 @@ $window = Start-Process $viewer -ArgumentList '--repo "." --left HEAD~1 --right 
 | `filter [text]` | Filter the file list by path. Omit the text to clear the filter. |
 | `select <path> [layer]` | Select a changed file. Give its layer if both staged and unstaged changes exist. |
 | `next` / `previous` | Navigate to a change. Add `file` or `section` to navigate by that unit. |
+| `back` / `forward` | Restore a previous comparison and file, including the last change viewed in that file. |
+| `refs` | List local and remote branches, stashes and the current checkout. |
+| `commits <branch-or-sha> [after-sha]` | List up to 50 commits. For later pages use the same tip SHA and the last SHA from the previous page. |
+| `side left\|right <commit-ish\|WORKING>` | Replace one side of the comparison. Accepts a branch, commit, tag, stash or the working tree. |
 | `refresh` | Refresh the active comparison. |
 | `compare --repo <absolute-path> --left <ref> --right <ref> [--file <path>]` | Open another local comparison in the same window. |
 | `theme light\|dark` / `view split\|inline` | Change the application theme or text diff layout. |
 | `zoom in\|out\|reset\|<size>` | Change the editor font size. Ctrl+wheel over either text view uses the same zoom as Ctrl+plus and Ctrl+minus. |
 | `settings get [key]` / `settings set <key> <value>` | Read saved settings or update one value. Strings and enum names accept plain text. Arrays and objects use JSON. |
 | `capture <new.png>` | Save the rendered window content as a new PNG, including an open dialog when present. |
-| `dialog settings\|new\|shortcuts\|close` | Open the settings, new comparison or keyboard shortcuts dialog, or close the current dialog. |
+| `dialog left\|right\|settings\|new\|shortcuts\|close` | Open a side picker or dialog, or close it. While a picker is open, `capture` saves its contents. |
 
 Commands return JSON on standard output. Errors go to standard error and set a nonzero exit code.
 In PowerShell, pipe output to `Out-String` or `ConvertFrom-Json` to wait for the GUI executable.
 The command channel is a local named pipe restricted to the current Windows user.
+
+Click **Left ▾** or **Right ▾** to browse a branch, pick a specific commit, or select a stash.
+**Working changes** appears above the checked-out branch's commits when the other side is a commit.
+Browsing a branch leaves the checkout in place. Click a header's short SHA to see commit details.
+The **Repository** menu opens other repositories, GitHub pull requests and merge-base comparisons.
+Use **Alt+Left**, **Alt+Right**, or the mouse side buttons to move through comparisons and files in this window.
 
 The settings dialog also offers **Application theme** under **Diff appearance**. The default is **Light**.
 For a separate local profile, set `DIFFVIEWER_DATA_DIR` in the launching process before starting the window.

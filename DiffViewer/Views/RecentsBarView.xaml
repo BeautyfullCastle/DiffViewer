@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:DiffViewer.ViewModels"
+             xmlns:services="clr-namespace:DiffViewer.Services"
              xmlns:vw="clr-namespace:DiffViewer.Views"
              d:DataContext="{d:DesignInstance Type=vm:RecentContextsViewModel}"
              mc:Ignorable="d">
@@ -16,13 +17,39 @@
             BorderBrush="{DynamicResource DividerBrush}"
             BorderThickness="0,0,0,1">
         <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Content="←" Padding="6,1" Margin="0,0,2,0"
+                    Command="{Binding Tag.GoBackCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    AutomationProperties.Name="Go back" ToolTip="Back (Alt+Left)"/>
+            <Button Grid.Column="1" Content="→" Padding="6,1"
+                    Command="{Binding Tag.GoForwardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    AutomationProperties.Name="Go forward" ToolTip="Forward (Alt+Right)"/>
+            <Button Grid.Column="2" Content="Repository ▾" Padding="6,2" Margin="4,0,0,0"
+                    HorizontalAlignment="Left" Click="OnOpenRepositoryMenu"
+                    Visibility="{Binding IsNewDiffEnabled, Converter={StaticResource BoolToVis}}"
+                    AutomationProperties.Name="Repository menu">
+                <Button.ContextMenu>
+                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="Open repository…" Command="{Binding NewDiffCommand}"
+                                  CommandParameter="{x:Static services:WorkingTreeVsHeadProvider.ProviderId}"/>
+                        <MenuItem Header="Open GitHub pull request…" Command="{Binding NewDiffCommand}"
+                                  CommandParameter="{x:Static services:GitHubPullRequestProvider.ProviderId}"/>
+                        <Separator/>
+                        <MenuItem Header="More comparisons…" Command="{Binding NewDiffCommand}"/>
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
 
-            <ComboBox Grid.Column="0"
+            <ComboBox Grid.Row="1" Grid.ColumnSpan="4" Margin="0,4,0,0"
                       ItemsSource="{Binding ItemViews}"
                       SelectedItem="{Binding SelectedItem, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                       IsEnabled="{Binding IsEnabled}"
@@ -48,34 +75,20 @@
                  no enumerator/switcher is wired (cold-launch empty
                  state, tests). -->
             <ToggleButton x:Name="WorktreeToggle"
-                          Grid.Column="1"
-                          Margin="6,0,0,0"
+                          Grid.Column="3"
+                          Margin="4,0,0,0"
                           Padding="10,2"
-                          MinWidth="80"
+                          MinWidth="0"
                           Content="Worktree"
                           IsEnabled="{Binding IsEnabled}"
                           Visibility="{Binding IsWorktreeSwitchEnabled, Converter={StaticResource BoolToVis}}"
                           AutomationProperties.Name="Switch worktree"
                           ToolTip="Show this same diff in another worktree of this repository"/>
-            <vw:WorktreePicker Grid.Column="1"
+            <vw:WorktreePicker Grid.Column="3"
                                DataContext="{Binding WorktreePicker}"
                                IsOpen="{Binding IsChecked, ElementName=WorktreeToggle, Mode=TwoWay}"
                                PlacementTarget="{Binding ElementName=WorktreeToggle}"/>
 
-            <!-- "+ New diff" opens the mode-picker dialog (commit vs
-                 commit, working tree vs HEAD/commit, GitHub PR, etc.).
-                 Hidden when no dialog host or switcher is wired (tests,
-                 degenerate startup paths) so we never present a
-                 non-functional button. -->
-            <Button Grid.Column="2"
-                    Margin="6,0,0,0"
-                    Padding="10,2"
-                    MinWidth="90"
-                    Content="+ New diff"
-                    Command="{Binding NewDiffCommand}"
-                    Visibility="{Binding IsNewDiffEnabled, Converter={StaticResource BoolToVis}}"
-                    AutomationProperties.Name="New diff"
-                    ToolTip="Start a new diff without restarting the app"/>
         </Grid>
     </Border>
 </UserControl>

@@ -73,7 +73,7 @@ public sealed class RecentContextsViewModel : ObservableObject, IDisposable
             _switcher.PropertyChanged += OnSwitcherPropertyChanged;
         }
 
-        NewDiffCommand = new AsyncRelayCommand(OpenNewDiffAsync, () => IsNewDiffEnabled);
+        NewDiffCommand = new AsyncRelayCommand<string?>(OpenNewDiffAsync, _ => IsNewDiffEnabled);
 
         IsWorktreeSwitchEnabled = worktreeEnumerator is not null
             && _switcher is not null
@@ -195,10 +195,7 @@ public sealed class RecentContextsViewModel : ObservableObject, IDisposable
     public bool IsEmpty => Items.Count == 0;
 
     /// <summary>
-    /// Whether the <see cref="NewDiffCommand"/> can run. Bound (via
-    /// <c>BooleanToVisibilityConverter</c>) to the button's visibility
-    /// so tests + degenerate startup paths that lack the host or
-    /// switcher don't surface a non-functional button.
+    /// Whether the Repository menu can open a comparison dialog.
     /// </summary>
     public bool IsNewDiffEnabled => _newDiffDialogHost is not null && _switcher is not null;
 
@@ -208,7 +205,7 @@ public sealed class RecentContextsViewModel : ObservableObject, IDisposable
     /// </summary>
     public IAsyncRelayCommand NewDiffCommand { get; }
 
-    private async Task OpenNewDiffAsync()
+    private async Task OpenNewDiffAsync(string? initialProviderId)
     {
         if (_newDiffDialogHost is null || _switcher is null) return;
 
@@ -216,7 +213,7 @@ public sealed class RecentContextsViewModel : ObservableObject, IDisposable
         DiffLaunchSource? choice;
         try
         {
-            choice = await _newDiffDialogHost.ShowAsync(prefilledRepoPath, CancellationToken.None)
+            choice = await _newDiffDialogHost.ShowAsync(prefilledRepoPath, CancellationToken.None, initialProviderId)
                 .ConfigureAwait(true);
         }
         catch
