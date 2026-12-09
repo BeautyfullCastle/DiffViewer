@@ -32,38 +32,7 @@ public sealed class LibGit2GitRefEnumerator : IGitRefEnumerator
         try
         {
             using var repo = new Repository(canonicalRepoPath);
-
-            var local = repo.Branches
-                .Where(b => !b.IsRemote && b.Tip is not null)
-                .Select(b => new RefEntry(b.FriendlyName, b.Tip!.Sha, ShortSha(b.Tip.Sha)))
-                .OrderBy(e => e.FriendlyName, StringComparer.Ordinal)
-                .ToArray();
-
-            var remote = repo.Branches
-                .Where(b => b.IsRemote
-                            && b.Tip is not null
-                            // origin/HEAD is a symbolic ref that mirrors
-                            // origin/master (or whatever the default branch
-                            // is). Showing both is noise.
-                            && !b.FriendlyName.EndsWith("/HEAD", StringComparison.Ordinal))
-                .Select(b => new RefEntry(b.FriendlyName, b.Tip!.Sha, ShortSha(b.Tip.Sha)))
-                .OrderBy(e => e.FriendlyName, StringComparer.Ordinal)
-                .ToArray();
-
-            var tags = repo.Tags
-                .Select(t => new
-                {
-                    Name = t.FriendlyName,
-                    Commit = t.Target?.Peel<Commit>(),
-                })
-                .Where(x => x.Commit is not null)
-                .Select(x => new RefEntry(x.Name, x.Commit!.Sha, ShortSha(x.Commit.Sha)))
-                .OrderBy(e => e.FriendlyName, StringComparer.Ordinal)
-                .ToArray();
-
-            var stashes = EnumerateStashes(repo);
-
-            return new RefEnumerationResult(local, remote, tags, stashes);
+            return Enumerate(repo);
         }
         catch (LibGit2SharpException)
         {
@@ -73,6 +42,37 @@ public sealed class LibGit2GitRefEnumerator : IGitRefEnumerator
         {
             return RefEnumerationResult.Empty;
         }
+    }
+
+    /// <summary>Enumerates refs and stashes on an already-open repository.</summary>
+    internal static RefEnumerationResult Enumerate(Repository repo)
+    {
+        var local = repo.Branches
+            .Where(branch => !branch.IsRemote && branch.Tip is not null)
+            .Select(branch => new RefEntry(branch.FriendlyName, branch.Tip!.Sha, ShortSha(branch.Tip.Sha)))
+            .OrderBy(entry => entry.FriendlyName, StringComparer.Ordinal)
+            .ToArray();
+
+        var remote = repo.Branches
+            .Where(branch => branch.IsRemote
+                && branch.Tip is not null
+                && !branch.FriendlyName.EndsWith("/HEAD", StringComparison.Ordinal))
+            .Select(branch => new RefEntry(branch.FriendlyName, branch.Tip!.Sha, ShortSha(branch.Tip.Sha)))
+            .OrderBy(entry => entry.FriendlyName, StringComparer.Ordinal)
+            .ToArray();
+
+        var tags = repo.Tags
+            .Select(tag => new
+            {
+                Name = tag.FriendlyName,
+                Commit = tag.Target?.Peel<Commit>(),
+            })
+            .Where(item => item.Commit is not null)
+            .Select(item => new RefEntry(item.Name, item.Commit!.Sha, ShortSha(item.Commit.Sha)))
+            .OrderBy(entry => entry.FriendlyName, StringComparer.Ordinal)
+            .ToArray();
+
+        return new RefEnumerationResult(local, remote, tags, EnumerateStashes(repo));
     }
 
     public string? TryComputeMergeBase(string canonicalRepoPath, string refA, string refB)
