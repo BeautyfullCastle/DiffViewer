@@ -283,9 +283,10 @@
                 <!-- Updates (added in v7) -->
                 <TextBlock Text="Updates" Style="{StaticResource SectionHeader}"/>
                 <TextBlock Margin="0,0,0,6" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" FontStyle="Italic">
-                    DiffViewer can check GitHub Releases for a newer version. The check
-                    only runs when launched from a Velopack-installed copy; portable
-                    builds ignore these settings.
+                    DiffViewer can check GitHub Releases for a newer version. Notify only
+                    asks before downloading. Automatic installs silently when supported.
+                    If silent updates are unavailable, DiffViewer asks before it opens
+                    the release page. Disabled skips checks.
                 </TextBlock>
 
                 <Grid Margin="0,2">

@@ -66,11 +66,19 @@ public partial class MainWindow : Window
     /// before <see cref="Window.Show"/>; the banner stays
     /// <see cref="Visibility.Collapsed"/> until the view-model's
     /// state machine sets <see cref="UpdateNotificationViewModel.IsBannerVisible"/>.
-    /// Idempotent / overrides any prior wiring.
     /// </summary>
     public void AttachUpdateNotification(UpdateNotificationViewModel vm)
     {
         UpdateBanner.DataContext = vm;
+        vm.UpdatePromptRequested += OnUpdatePromptRequested;
+        Closed += (_, _) => vm.UpdatePromptRequested -= OnUpdatePromptRequested;
+    }
+
+    private void OnUpdatePromptRequested(object? sender, System.EventArgs e)
+    {
+        if (sender is not UpdateNotificationViewModel vm || !IsVisible) return;
+        var dialog = new UpdatePromptWindow { Owner = this, DataContext = vm };
+        dialog.ShowDialog();
     }
 
     /// <summary>

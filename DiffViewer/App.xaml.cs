@@ -284,15 +284,11 @@ public partial class App : Application
         var windowCommands = new WindowCommands(_coordinator, settingsService);
         _ = WindowControlPipe.ListenAsync(windowCommands, Dispatcher, _shutdownCts.Token);
 
-        // Auto-update lifecycle (Phase 2.1 -> 2.3). The
-        // UpdateNotificationViewModel state machine decides what to do
-        // based on the user's AutoUpdate setting (Disabled -> no-op;
-        // NotifyOnly -> check + show banner with Install button;
-        // Automatic -> check + download + queue + show banner). Fire-
-        // and-forget on a background task; the VM hops back to the UI
-        // thread between awaits via ConfigureAwait(true).
+        // Start on the UI dispatcher so the update prompt and view-model
+        // property changes stay on WPF's UI thread. Network work remains
+        // asynchronous and does not block the window.
         var updateCt = _shutdownCts.Token;
-        _ = Task.Run(() => _updateNotification!.StartAsync(updateCt));
+        _ = _updateNotification.StartAsync(updateCt);
     }
 
     protected override void OnExit(ExitEventArgs e)

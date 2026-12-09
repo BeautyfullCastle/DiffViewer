@@ -24,8 +24,8 @@ public sealed class EnumDisplayConverter : IValueConverter
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
     {
-        AutoUpdateMode.Automatic => "Automatic (silent install)",
-        AutoUpdateMode.NotifyOnly => "Notify only (show banner)",
+        AutoUpdateMode.Automatic => "Automatic (silent when supported)",
+        AutoUpdateMode.NotifyOnly => "Notify only (ask before downloading)",
         AutoUpdateMode.Disabled => "Disabled",
 
         UpdateCheckCadence.StartupOnly => "Startup only",

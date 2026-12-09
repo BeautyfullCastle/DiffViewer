@@ -15,250 +15,189 @@ public sealed class UpdateNotificationViewModelTests
     [Fact]
     public async Task StartAsync_WhenDisabled_DoesNotCheck()
     {
-        var fake = new FakeUpdateService();
-        var sut = NewVm(fake, () => AutoUpdateMode.Disabled);
+        var updates = new FakeUpdateService();
+        using var sut = NewVm(updates, () => AutoUpdateMode.Disabled);
 
         await sut.StartAsync(CancellationToken.None);
 
-        fake.CheckCalls.Should().Be(0);
-        sut.IsBannerVisible.Should().BeFalse();
+        updates.CheckCalls.Should().Be(0);
     }
 
     [Fact]
-    public async Task StartAsync_WhenAutomatic_ChecksDownloadsAndQueuesSilently_ThenShowsBanner()
-    {
-        var available = NewAvailable("1.5.0");
-        var fake = new FakeUpdateService { CheckResult = available };
-        var sut = NewVm(fake, () => AutoUpdateMode.Automatic);
-
-        await sut.StartAsync(CancellationToken.None);
-
-        fake.CheckCalls.Should().Be(1);
-        fake.DownloadCalls.Should().ContainSingle().Which.Should().BeSameAs(available);
-        fake.ApplyOnNextLaunchCalls.Should().ContainSingle().Which.Should().BeSameAs(available);
-        sut.IsBannerVisible.Should().BeTrue();
-        sut.ShowInstallButton.Should().BeFalse();
-        sut.StatusText.Should().Contain("1.5.0").And.Contain("next launch");
-    }
-
-    [Fact]
-    public async Task StartAsync_WhenNotifyOnly_ChecksOnly_ThenShowsBannerWithInstallButton()
+    public async Task StartAsync_WhenNotifyOnly_PromptsWithoutDownloading()
     {
         var available = NewAvailable("2.0.0");
-        var fake = new FakeUpdateService { CheckResult = available };
-        var sut = NewVm(fake, () => AutoUpdateMode.NotifyOnly);
+        var updates = new FakeUpdateService { CheckResult = available };
+        using var sut = NewVm(updates, () => AutoUpdateMode.NotifyOnly);
+        var promptCount = 0;
+        sut.UpdatePromptRequested += (_, _) => promptCount++;
 
         await sut.StartAsync(CancellationToken.None);
 
-        fake.CheckCalls.Should().Be(1);
-        fake.DownloadCalls.Should().BeEmpty();
-        fake.ApplyOnNextLaunchCalls.Should().BeEmpty();
-        sut.IsBannerVisible.Should().BeTrue();
-        sut.ShowInstallButton.Should().BeTrue();
-        sut.StatusText.Should().Contain("2.0.0").And.NotContain("next launch");
+        promptCount.Should().Be(1);
+        sut.PendingVersion.Should().Be("2.0.0");
+        updates.DownloadCalls.Should().BeEmpty();
+        updates.ApplyCalls.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task StartAsync_WhenNoUpdateAvailable_LeavesBannerHidden()
+    public async Task StartAsync_WhenNotifyOnly_DoesNotPromptTwiceForSameVersionInSession()
     {
-        var fake = new FakeUpdateService { CheckResult = UpdateCheckResult.NoUpdateAvailable };
-        var sut = NewVm(fake, () => AutoUpdateMode.NotifyOnly);
+        var updates = new FakeUpdateService { CheckResult = NewAvailable("2.0.0") };
+        using var sut = NewVm(updates, () => AutoUpdateMode.NotifyOnly);
+        var promptCount = 0;
+        sut.UpdatePromptRequested += (_, _) => promptCount++;
 
         await sut.StartAsync(CancellationToken.None);
+        await sut.StartAsync(CancellationToken.None);
 
-        fake.CheckCalls.Should().Be(1);
-        fake.DownloadCalls.Should().BeEmpty();
-        sut.IsBannerVisible.Should().BeFalse();
-        sut.ShowInstallButton.Should().BeFalse();
+        promptCount.Should().Be(1);
+        updates.CheckCalls.Should().Be(2);
     }
 
     [Fact]
-    public async Task StartAsync_WhenDetectedVersionMatchesSkipped_LeavesBannerHidden()
+    public async Task StartAsync_WhenChecksOverlap_RequestsOnlyOnePrompt()
     {
-        // A previously-skipped version should silently consume the
-        // detection: no banner, no download, no apply queue. The
-        // periodic re-check will still try again next interval (in
-        // case the user changes their mind).
-        var available = NewAvailable("1.5.0");
-        var fake = new FakeUpdateService { CheckResult = available };
-        var sut = NewVm(fake, () => AutoUpdateMode.NotifyOnly, getSkipped: () => "1.5.0");
+        var updates = new FakeUpdateService { CheckResult = NewAvailable("2.0.0") };
+        using var sut = NewVm(updates, () => AutoUpdateMode.NotifyOnly);
+        var promptCount = 0;
+        sut.UpdatePromptRequested += (_, _) => promptCount++;
 
-        await sut.StartAsync(CancellationToken.None);
+        await Task.WhenAll(
+            sut.StartAsync(CancellationToken.None),
+            sut.StartAsync(CancellationToken.None));
 
-        fake.CheckCalls.Should().Be(1);
-        fake.DownloadCalls.Should().BeEmpty();
-        sut.IsBannerVisible.Should().BeFalse();
+        promptCount.Should().Be(1);
+        updates.DownloadCalls.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task StartAsync_WhenDetectedVersionDiffersFromSkipped_ShowsBanner()
-    {
-        // A previously-skipped older version should NOT suppress a
-        // newer detection — Skip is per-version, not "skip everything
-        // forever".
-        var available = NewAvailable("2.0.0");
-        var fake = new FakeUpdateService { CheckResult = available };
-        var sut = NewVm(fake, () => AutoUpdateMode.NotifyOnly, getSkipped: () => "1.5.0");
-
-        await sut.StartAsync(CancellationToken.None);
-
-        sut.IsBannerVisible.Should().BeTrue();
-        sut.StatusText.Should().Contain("2.0.0");
-    }
-
-    [Fact]
-    public async Task Install_AfterNotifyOnlyCheck_DownloadsAndQueues_HidesInstallButton()
+    public async Task UpdateNow_DownloadsAndQueuesAfterApproval()
     {
         var available = NewAvailable("3.1.2");
-        var fake = new FakeUpdateService { CheckResult = available };
-        var sut = NewVm(fake, () => AutoUpdateMode.NotifyOnly);
+        var updates = new FakeUpdateService { CheckResult = available };
+        using var sut = NewVm(updates, () => AutoUpdateMode.NotifyOnly);
         await sut.StartAsync(CancellationToken.None);
 
-        await sut.InstallCommand.ExecuteAsync(null);
+        await sut.UpdateNowCommand.ExecuteAsync(null);
 
-        fake.DownloadCalls.Should().ContainSingle().Which.Should().BeSameAs(available);
-        fake.ApplyOnNextLaunchCalls.Should().ContainSingle().Which.Should().BeSameAs(available);
-        sut.ShowInstallButton.Should().BeFalse();
+        updates.DownloadCalls.Should().ContainSingle().Which.Should().BeSameAs(available);
+        updates.ApplyCalls.Should().ContainSingle().Which.Should().BeSameAs(available);
+        sut.StatusText.Should().Contain("3.1.2");
         sut.IsBannerVisible.Should().BeTrue();
-        sut.StatusText.Should().Contain("3.1.2").And.Contain("next launch");
     }
 
     [Fact]
-    public async Task Install_WithNoPendingUpdate_NoOps()
+    public async Task UpdateNow_WhenDownloadFails_ShowsErrorAndOffersVersionAgainOnNextCheck()
     {
-        // Reach Install without StartAsync having found anything: e.g.
-        // a future code path that wires Install directly to the
-        // command. The VM should defend against the missing _pending
-        // by doing nothing rather than dereferencing null.
-        var fake = new FakeUpdateService();
-        var sut = NewVm(fake, () => AutoUpdateMode.NotifyOnly);
+        var updates = new FakeUpdateService
+        {
+            CheckResult = NewAvailable("3.1.2"),
+            DownloadFailureCount = 1,
+        };
+        using var sut = NewVm(updates, () => AutoUpdateMode.NotifyOnly);
+        var promptCount = 0;
+        sut.UpdatePromptRequested += (_, _) => promptCount++;
+        await sut.StartAsync(CancellationToken.None);
 
-        await sut.InstallCommand.ExecuteAsync(null);
+        await sut.UpdateNowCommand.ExecuteAsync(null);
+        await sut.StartAsync(CancellationToken.None);
 
-        fake.DownloadCalls.Should().BeEmpty();
-        fake.ApplyOnNextLaunchCalls.Should().BeEmpty();
+        sut.StatusText.Should().Contain("Could not update").And.Contain("network failed");
+        sut.IsBannerVisible.Should().BeTrue();
+        promptCount.Should().Be(2);
+        updates.ApplyCalls.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task Dismiss_HidesBanner_DoesNotCancelQueuedApply()
+    public async Task Later_DoesNotDownloadOrChangeSavedSettings()
     {
-        var available = NewAvailable("1.0.0");
-        var fake = new FakeUpdateService { CheckResult = available };
-        var sut = NewVm(fake, () => AutoUpdateMode.Automatic);
+        var available = NewAvailable("2.0.0");
+        var updates = new FakeUpdateService { CheckResult = available };
+        var savedVersions = new List<string?>();
+        using var sut = NewVm(updates, () => AutoUpdateMode.NotifyOnly,
+            setSkipped: version => savedVersions.Add(version));
         await sut.StartAsync(CancellationToken.None);
-        sut.IsBannerVisible.Should().BeTrue();
 
-        sut.DismissCommand.Execute(null);
+        sut.LaterCommand.Execute(null);
 
+        updates.DownloadCalls.Should().BeEmpty();
+        updates.ApplyCalls.Should().BeEmpty();
+        savedVersions.Should().BeEmpty();
         sut.IsBannerVisible.Should().BeFalse();
-        fake.ApplyOnNextLaunchCalls.Should().HaveCount(1); // unchanged
     }
 
     [Fact]
-    public async Task Skip_HidesBanner_AndPersistsSkippedVersion()
+    public async Task SkipVersion_PersistsOnlyTheSkippedVersion()
+    {
+        var updates = new FakeUpdateService { CheckResult = NewAvailable("2.0.0") };
+        var savedVersions = new List<string?>();
+        using var sut = NewVm(updates, () => AutoUpdateMode.NotifyOnly,
+            setSkipped: version => savedVersions.Add(version));
+        await sut.StartAsync(CancellationToken.None);
+
+        sut.SkipVersionCommand.Execute(null);
+
+        savedVersions.Should().ContainSingle().Which.Should().Be("2.0.0");
+        updates.DownloadCalls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task StartAsync_WhenAutomaticAndSupported_DownloadsAndQueuesSilently()
     {
         var available = NewAvailable("1.5.0");
-        var fake = new FakeUpdateService { CheckResult = available };
-        var setCalls = new List<string?>();
-        var sut = NewVm(fake, () => AutoUpdateMode.NotifyOnly, setSkipped: v => setCalls.Add(v));
+        var updates = new FakeUpdateService { CheckResult = available, CanAutoApply = true };
+        using var sut = NewVm(updates, () => AutoUpdateMode.Automatic);
+        var promptCount = 0;
+        sut.UpdatePromptRequested += (_, _) => promptCount++;
+
         await sut.StartAsync(CancellationToken.None);
-        sut.IsBannerVisible.Should().BeTrue();
 
-        sut.SkipCommand.Execute(null);
-
-        sut.IsBannerVisible.Should().BeFalse();
-        setCalls.Should().ContainSingle().Which.Should().Be("1.5.0");
+        promptCount.Should().Be(0);
+        updates.DownloadCalls.Should().ContainSingle().Which.Should().BeSameAs(available);
+        updates.ApplyCalls.Should().ContainSingle().Which.Should().BeSameAs(available);
+        sut.StatusText.Should().Contain("next launch");
     }
 
     [Fact]
-    public void Skip_WithNoPendingUpdate_NoOps()
+    public async Task StartAsync_WhenAutomaticButServiceNeedsApproval_PromptsWithoutOpeningReleasePage()
     {
-        var setCalls = new List<string?>();
-        var sut = NewVm(new FakeUpdateService(), () => AutoUpdateMode.NotifyOnly,
-            setSkipped: v => setCalls.Add(v));
+        var updates = new FakeUpdateService { CheckResult = NewAvailable("1.5.0"), CanAutoApply = false };
+        using var sut = NewVm(updates, () => AutoUpdateMode.Automatic);
+        var promptCount = 0;
+        sut.UpdatePromptRequested += (_, _) => promptCount++;
 
-        sut.SkipCommand.Execute(null);
+        await sut.StartAsync(CancellationToken.None);
 
-        setCalls.Should().BeEmpty();
+        promptCount.Should().Be(1);
+        updates.DownloadCalls.Should().BeEmpty();
+        updates.ApplyCalls.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task GetMode_ReadAtEachStart_AllowsLiveModeChanges()
+    public async Task StartAsync_WhenVersionWasSkipped_DoesNotPrompt()
     {
-        // The constructor takes a Func<AutoUpdateMode> rather than a
-        // snapshot so changes to AppSettings.AutoUpdate take effect on
-        // the next StartAsync (without recreating the view-model).
-        // Demonstrates the contract for callers (and prevents a
-        // future refactor from accidentally capturing a snapshot).
-        var mode = AutoUpdateMode.Disabled;
-        var fake = new FakeUpdateService { CheckResult = NewAvailable("9.9.9") };
-        var sut = NewVm(fake, () => mode);
-
-        await sut.StartAsync(CancellationToken.None);
-        fake.CheckCalls.Should().Be(0);
-
-        mode = AutoUpdateMode.NotifyOnly;
-        await sut.StartAsync(CancellationToken.None);
-        fake.CheckCalls.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task StartAsync_WhenAutomatic_ButServiceCannotAutoApply_DemotesToNotifyOnlyFlow()
-    {
-        // BrowserNotifyUpdateService can't apply silently — its "apply"
-        // launches a browser tab, which would be hostile UX in
-        // Automatic mode. The VM should silently demote to the
-        // NotifyOnly flow: show banner with Install button, don't
-        // call DownloadAsync / ApplyOnNextLaunchAsync until the user
-        // clicks Install.
-        var available = NewAvailable("2.0.0");
-        var fake = new FakeUpdateService { CheckResult = available, CanAutoApply = false };
-        var sut = NewVm(fake, () => AutoUpdateMode.Automatic);
+        var updates = new FakeUpdateService { CheckResult = NewAvailable("1.5.0") };
+        using var sut = NewVm(updates, () => AutoUpdateMode.NotifyOnly, getSkipped: () => "1.5.0");
+        var promptCount = 0;
+        sut.UpdatePromptRequested += (_, _) => promptCount++;
 
         await sut.StartAsync(CancellationToken.None);
 
-        fake.CheckCalls.Should().Be(1);
-        fake.DownloadCalls.Should().BeEmpty();
-        fake.ApplyOnNextLaunchCalls.Should().BeEmpty();
-        sut.IsBannerVisible.Should().BeTrue();
-        sut.ShowInstallButton.Should().BeTrue();
-        sut.StatusText.Should().Contain("2.0.0").And.NotContain("next launch");
-    }
-
-    [Fact]
-    public async Task Install_WhenServiceCannotAutoApply_StillCallsBothDownloadAndApply()
-    {
-        // The user explicitly clicked Install — both Download (no-op
-        // for browser-notify) and ApplyOnNextLaunch (which opens the
-        // browser) should still fire. The CanAutoApply flag only
-        // gates the silent Automatic-mode path, not user-initiated
-        // actions.
-        var available = NewAvailable("2.0.0");
-        var fake = new FakeUpdateService { CheckResult = available, CanAutoApply = false };
-        var sut = NewVm(fake, () => AutoUpdateMode.NotifyOnly);
-        await sut.StartAsync(CancellationToken.None);
-
-        await sut.InstallCommand.ExecuteAsync(null);
-
-        fake.DownloadCalls.Should().ContainSingle();
-        fake.ApplyOnNextLaunchCalls.Should().ContainSingle();
+        promptCount.Should().Be(0);
+        updates.DownloadCalls.Should().BeEmpty();
     }
 
     private static UpdateNotificationViewModel NewVm(
         IUpdateService updates,
         Func<AutoUpdateMode> getMode,
-        Func<UpdateCheckCadence>? getCadence = null,
         Func<string?>? getSkipped = null,
-        Action<string?>? setSkipped = null)
-    {
-        return new UpdateNotificationViewModel(
+        Action<string?>? setSkipped = null) => new(
             updates,
             getMode,
-            getCadence ?? (() => UpdateCheckCadence.Daily),
+            () => UpdateCheckCadence.StartupOnly,
             getSkipped ?? (() => null),
-            setSkipped ?? (_ => { }),
-            useDispatcherTimer: false);
-    }
+            setSkipped ?? (_ => { }));
 
     private static UpdateCheckResult NewAvailable(string version) =>
         new() { IsAvailable = true, Version = version, OpaqueHandle = new object() };
@@ -266,10 +205,11 @@ public sealed class UpdateNotificationViewModelTests
     private sealed class FakeUpdateService : IUpdateService
     {
         public UpdateCheckResult CheckResult { get; set; } = UpdateCheckResult.NoUpdateAvailable;
-        public bool CanAutoApply { get; set; } = true;
+        public bool CanAutoApply { get; set; }
+        public int DownloadFailureCount { get; set; }
         public int CheckCalls { get; private set; }
         public List<UpdateCheckResult> DownloadCalls { get; } = new();
-        public List<UpdateCheckResult> ApplyOnNextLaunchCalls { get; } = new();
+        public List<UpdateCheckResult> ApplyCalls { get; } = new();
 
         public Task<UpdateCheckResult> CheckAsync(CancellationToken ct)
         {
@@ -280,12 +220,17 @@ public sealed class UpdateNotificationViewModelTests
         public Task DownloadAsync(UpdateCheckResult update, CancellationToken ct)
         {
             DownloadCalls.Add(update);
+            if (DownloadFailureCount > 0)
+            {
+                DownloadFailureCount--;
+                throw new InvalidOperationException("network failed");
+            }
             return Task.CompletedTask;
         }
 
         public Task ApplyOnNextLaunchAsync(UpdateCheckResult update, CancellationToken ct)
         {
-            ApplyOnNextLaunchCalls.Add(update);
+            ApplyCalls.Add(update);
             return Task.CompletedTask;
         }
     }

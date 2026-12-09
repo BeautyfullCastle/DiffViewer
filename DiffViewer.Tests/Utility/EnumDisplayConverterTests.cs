@@ -10,8 +10,8 @@ namespace DiffViewer.Tests.Utility;
 public sealed class EnumDisplayConverterTests
 {
     [Theory]
-    [InlineData(AutoUpdateMode.Automatic, "Automatic (silent install)")]
-    [InlineData(AutoUpdateMode.NotifyOnly, "Notify only (show banner)")]
+    [InlineData(AutoUpdateMode.Automatic, "Automatic (silent when supported)")]
+    [InlineData(AutoUpdateMode.NotifyOnly, "Notify only (ask before downloading)")]
     [InlineData(AutoUpdateMode.Disabled, "Disabled")]
     public void Convert_AutoUpdateMode_ProducesFriendlyString(AutoUpdateMode mode, string expected)
     {

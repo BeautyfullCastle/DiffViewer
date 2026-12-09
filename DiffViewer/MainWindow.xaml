@@ -74,8 +74,7 @@
     </Window.InputBindings>
     <Grid>
         <Grid.RowDefinitions>
-            <!-- Auto-update banner (Phase 2.3). Stays Collapsed until
-                 UpdateNotificationViewModel.IsBannerVisible flips. -->
+            <!-- Update status appears after the user approves a download. -->
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
@@ -141,11 +140,7 @@
             </DataTemplate>
         </Grid.Resources>
 
-        <!-- Auto-update banner. Data context wired in App.OnStartup via
-             MainWindow.AttachUpdateNotification; collapsed until the
-             view-model fires IsBannerVisible. The Install button is
-             shown only in NotifyOnly mode before the user accepts the
-             update. -->
+        <!-- Update status data context is wired in App.OnStartup. -->
         <Border x:Name="UpdateBanner"
                 Grid.Row="0"
                 Background="{DynamicResource BannerBgBrush}"
@@ -156,23 +151,6 @@
                                      Converter={x:Static vm:BoolToVisibilityConverter.Instance},
                                      FallbackValue=Collapsed}">
             <DockPanel>
-                <Button DockPanel.Dock="Right"
-                        Content="Dismiss"
-                        Padding="10,2"
-                        Margin="6,0,0,0"
-                        Command="{Binding DismissCommand}"/>
-                <Button DockPanel.Dock="Right"
-                        Content="Skip this version"
-                        Padding="10,2"
-                        Margin="6,0,0,0"
-                        Command="{Binding SkipCommand}"/>
-                <Button DockPanel.Dock="Right"
-                        Content="Install"
-                        Padding="10,2"
-                        Command="{Binding InstallCommand}"
-                        Visibility="{Binding ShowInstallButton,
-                                             Converter={x:Static vm:BoolToVisibilityConverter.Instance},
-                                             FallbackValue=Collapsed}"/>
                 <TextBlock Text="{Binding StatusText}"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource BannerFgBrush}"/>

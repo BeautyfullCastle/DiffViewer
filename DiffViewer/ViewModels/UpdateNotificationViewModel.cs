@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Threading;
@@ -10,44 +11,7 @@ using DiffViewer.Utility;
 
 namespace DiffViewer.ViewModels;
 
-/// <summary>
-/// Backs the auto-update banner shown at the top of the main window.
-/// Owns a small state machine over <see cref="IUpdateService"/>:
-///
-/// <list type="number">
-///   <item>Hidden by default (<see cref="IsBannerVisible"/> = <c>false</c>).</item>
-///   <item><see cref="StartAsync"/> probes <see cref="IUpdateService.CheckAsync"/>
-///     in the background. If no update is available, the banner stays
-///     hidden.</item>
-///   <item>When an update is available, behavior branches on the user's
-///     persisted <see cref="AutoUpdateMode"/>:
-///     <list type="bullet">
-///       <item><see cref="AutoUpdateMode.Disabled"/>: no check fires
-///         (the <see cref="App"/>-level gate short-circuits before
-///         <see cref="StartAsync"/> is even invoked).</item>
-///       <item><see cref="AutoUpdateMode.Automatic"/>: download +
-///         apply-on-next-launch fire silently. Banner becomes visible
-///         once the queue is set so the user knows "v1.5.0 will
-///         install when you next close DiffViewer".</item>
-///       <item><see cref="AutoUpdateMode.NotifyOnly"/>: banner becomes
-///         visible immediately with an Install button. Click ->
-///         download + apply-on-next-launch.</item>
-///     </list>
-///   </item>
-///   <item>Dismiss hides the banner for the rest of the session.
-///     Skip hides it and persists the skipped version so future
-///     checks for the same version stay quiet across launches.</item>
-///   <item>After each check / dismiss / skip, the VM schedules the next
-///     periodic re-check based on
-///     <see cref="UpdateCheckCadence"/>; <see cref="UpdateCheckCadence.StartupOnly"/>
-///     opts out of periodic re-checks entirely.</item>
-/// </list>
-///
-/// <para>This view-model is constructed once at startup (lifecycle
-/// owned by <see cref="App"/>) and held by the main window. It is
-/// independent of the per-context <see cref="MainViewModel"/> graph
-/// because updates are an app-wide concern, not a per-diff one.</para>
-/// </summary>
+/// <summary>Checks for updates and runs the user's selected update action.</summary>
 public sealed partial class UpdateNotificationViewModel : ObservableObject, IDisposable
 {
     private readonly IUpdateService _updates;
@@ -55,171 +19,232 @@ public sealed partial class UpdateNotificationViewModel : ObservableObject, IDis
     private readonly Func<UpdateCheckCadence> _getCadence;
     private readonly Func<string?> _getSkippedVersion;
     private readonly Action<string?> _setSkippedVersion;
-    private readonly bool _useDispatcherTimer;
+    private readonly SemaphoreSlim _checkGate = new(1, 1);
+    private readonly SemaphoreSlim _updateGate = new(1, 1);
+    private readonly HashSet<string> _promptedVersions = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _appliedVersions = new(StringComparer.Ordinal);
+    private readonly CancellationTokenSource _lifetimeCts = new();
 
     private UpdateCheckResult? _pending;
     private DispatcherTimer? _timer;
+    private bool _actionInProgress;
+    private bool _isDisposed;
+    private string? _failedVersion;
 
     public UpdateNotificationViewModel(
         IUpdateService updates,
         Func<AutoUpdateMode> getMode,
         Func<UpdateCheckCadence> getCadence,
         Func<string?> getSkippedVersion,
-        Action<string?> setSkippedVersion,
-        bool useDispatcherTimer = true)
+        Action<string?> setSkippedVersion)
     {
         _updates = updates ?? throw new ArgumentNullException(nameof(updates));
         _getMode = getMode ?? throw new ArgumentNullException(nameof(getMode));
         _getCadence = getCadence ?? throw new ArgumentNullException(nameof(getCadence));
         _getSkippedVersion = getSkippedVersion ?? throw new ArgumentNullException(nameof(getSkippedVersion));
         _setSkippedVersion = setSkippedVersion ?? throw new ArgumentNullException(nameof(setSkippedVersion));
-        _useDispatcherTimer = useDispatcherTimer;
     }
 
-    /// <summary>Whether the banner is shown in the main window.</summary>
+    /// <summary>Raised once per available version that needs user approval.</summary>
+    public event EventHandler? UpdatePromptRequested;
+
+    public string PromptDescription => _updates.CanAutoApply
+        ? $"Version {PendingVersion} is ready. Choose Update now to download it, Later to decide another time, or Skip this version to hide this release."
+        : $"Version {PendingVersion} is ready. Update now opens the release page in your browser. Later leaves this release available, or skip this version to hide it.";
+
     [ObservableProperty] private bool _isBannerVisible;
-
-    /// <summary>
-    /// Single-line text shown in the banner. Examples: "Update available:
-    /// v1.5.0", "Downloading update...", "Update v1.5.0 ready — will
-    /// install on next launch".
-    /// </summary>
     [ObservableProperty] private string _statusText = string.Empty;
+    [ObservableProperty] private string _pendingVersion = string.Empty;
 
-    /// <summary>
-    /// Whether the banner's Install button is shown. Only true in
-    /// <see cref="AutoUpdateMode.NotifyOnly"/> before the user has
-    /// accepted the update.
-    /// </summary>
-    [ObservableProperty] private bool _showInstallButton;
+    partial void OnPendingVersionChanged(string value) => OnPropertyChanged(nameof(PromptDescription));
 
-    /// <summary>
-    /// Background entry point fired from <see cref="App"/> startup
-    /// after the main window is shown. Runs the Check / Download /
-    /// Apply sequence appropriate to the current
-    /// <see cref="AutoUpdateMode"/>, then schedules the next periodic
-    /// re-check.
-    /// </summary>
+    /// <summary>Checks for an update, then prompts or applies it according to settings.</summary>
     public async Task StartAsync(CancellationToken ct)
     {
-        var mode = _getMode();
-        if (mode == AutoUpdateMode.Disabled)
+        if (_isDisposed) return;
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, _lifetimeCts.Token);
+        var checkToken = linkedCts.Token;
+        try
         {
-            ScheduleNextRecheck();
+            await _checkGate.WaitAsync(checkToken).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (checkToken.IsCancellationRequested)
+        {
             return;
         }
 
-        var result = await _updates.CheckAsync(ct).ConfigureAwait(true);
-        if (!result.IsAvailable || result.Version is null)
+        try
         {
-            ScheduleNextRecheck();
-            return;
-        }
+            var mode = _getMode();
+            if (mode == AutoUpdateMode.Disabled)
+            {
+                ScheduleNextRecheck();
+                return;
+            }
 
-        // Honor a previously-persisted skip — silently consume the
-        // detection without changing visible state.
-        if (string.Equals(_getSkippedVersion(), result.Version, StringComparison.Ordinal))
-        {
-            ScheduleNextRecheck();
-            return;
-        }
-
-        _pending = result;
-
-        // Demote Automatic to NotifyOnly when the underlying service
-        // can't actually apply silently (Phase 5 — browser-notify
-        // case). Surprise-launching a browser tab on every startup
-        // would be hostile UX; instead we show the banner with an
-        // Install button just like NotifyOnly so the user opts in
-        // before the browser opens.
-        var effectiveMode = mode;
-        if (effectiveMode == AutoUpdateMode.Automatic && !_updates.CanAutoApply)
-        {
-            effectiveMode = AutoUpdateMode.NotifyOnly;
-        }
-
-        switch (effectiveMode)
-        {
-            case AutoUpdateMode.Automatic:
+            UpdateCheckResult result;
+            try
+            {
+                result = await _updates.CheckAsync(checkToken).ConfigureAwait(true);
+            }
+            catch (OperationCanceledException) when (checkToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception error)
+            {
+                if (_isDisposed) return;
                 IsBannerVisible = true;
-                StatusText = $"Update available: v{result.Version}. Downloading...";
-                ShowInstallButton = false;
-                await _updates.DownloadAsync(result, ct).ConfigureAwait(true);
-                await _updates.ApplyOnNextLaunchAsync(result, ct).ConfigureAwait(true);
-                StatusText = $"Update v{result.Version} ready — will install on next launch.";
-                break;
+                StatusText = $"Could not check for updates: {error.Message}. DiffViewer will check again later.";
+                ScheduleNextRecheck();
+                return;
+            }
 
-            case AutoUpdateMode.NotifyOnly:
-                IsBannerVisible = true;
-                StatusText = $"Update available: v{result.Version}.";
-                ShowInstallButton = true;
-                break;
+            if (_isDisposed) return;
+            if (!result.IsAvailable || string.IsNullOrWhiteSpace(result.Version))
+            {
+                ScheduleNextRecheck();
+                return;
+            }
+
+            if (_actionInProgress)
+            {
+                ScheduleNextRecheck();
+                return;
+            }
+
+            if (string.Equals(_getSkippedVersion(), result.Version, StringComparison.Ordinal))
+            {
+                ScheduleNextRecheck();
+                return;
+            }
+
+            _pending = result;
+            PendingVersion = result.Version;
+            if (_appliedVersions.Contains(result.Version))
+            {
+                ScheduleNextRecheck();
+                return;
+            }
+            var effectiveMode = mode;
+            if (effectiveMode == AutoUpdateMode.Automatic && !_updates.CanAutoApply)
+                effectiveMode = AutoUpdateMode.NotifyOnly;
+
+            if (effectiveMode == AutoUpdateMode.Automatic)
+            {
+                try
+                {
+                    await DownloadAndApplyAsync(result, checkToken).ConfigureAwait(true);
+                    _appliedVersions.Add(result.Version);
+                }
+                catch (OperationCanceledException) when (checkToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception error)
+                {
+                    ShowFailure(result, error);
+                }
+            }
+            else if (_promptedVersions.Add(result.Version))
+            {
+                if (!string.Equals(_failedVersion, result.Version, StringComparison.Ordinal))
+                {
+                    IsBannerVisible = false;
+                    StatusText = string.Empty;
+                }
+                UpdatePromptRequested?.Invoke(this, EventArgs.Empty);
+            }
+
+            ScheduleNextRecheck();
         }
-
-        ScheduleNextRecheck();
+        finally
+        {
+            _checkGate.Release();
+        }
     }
 
-    /// <summary>
-    /// Banner's "Install" button. Only meaningful in
-    /// <see cref="AutoUpdateMode.NotifyOnly"/> when an update is
-    /// pending. Downloads and queues the update; the banner stays
-    /// visible to confirm the queued state.
-    /// </summary>
+    /// <summary>Downloads the update after the user selects Update now.</summary>
     [RelayCommand]
-    private async Task InstallAsync()
+    private async Task UpdateNowAsync()
     {
-        if (_pending is null) return;
+        if (_pending is null || _actionInProgress) return;
         var pending = _pending;
-        ShowInstallButton = false;
+        _actionInProgress = true;
+        IsBannerVisible = true;
         StatusText = $"Downloading update v{pending.Version}...";
-        await _updates.DownloadAsync(pending, CancellationToken.None).ConfigureAwait(true);
-        await _updates.ApplyOnNextLaunchAsync(pending, CancellationToken.None).ConfigureAwait(true);
-        StatusText = $"Update v{pending.Version} ready — will install on next launch.";
+        try
+        {
+            await DownloadAndApplyAsync(pending, _lifetimeCts.Token).ConfigureAwait(true);
+            if (pending.Version is not null)
+                _appliedVersions.Add(pending.Version);
+        }
+        catch (OperationCanceledException) when (_lifetimeCts.IsCancellationRequested)
+        {
+            // App shutdown cancels update work without reporting an error.
+        }
+        catch (Exception error)
+        {
+            ShowFailure(pending, error);
+        }
+        finally
+        {
+            _actionInProgress = false;
+        }
     }
 
-    /// <summary>
-    /// Banner's "Dismiss" button. Hides the banner for the rest of
-    /// this session; the next launch's startup check will surface the
-    /// notification again. For permanent suppression of a specific
-    /// version, use <see cref="SkipCommand"/>.
-    /// </summary>
+    /// <summary>Closes the prompt without changing saved settings.</summary>
     [RelayCommand]
-    private void Dismiss()
+    private void Later()
     {
         IsBannerVisible = false;
     }
 
-    /// <summary>
-    /// Banner's "Skip this version" button. Persists the pending
-    /// version into <see cref="AppSettings.SkippedUpdateVersion"/> via
-    /// the <c>setSkippedVersion</c> callback wired by <see cref="App"/>,
-    /// then hides the banner. Future checks for the same version
-    /// stay quiet; checks for a different (newer) version overwrite
-    /// the persisted skip and surface the banner again.
-    /// </summary>
+    /// <summary>Suppresses the currently offered version across future launches.</summary>
     [RelayCommand]
-    private void Skip()
+    private void SkipVersion()
     {
         if (_pending?.Version is null) return;
         _setSkippedVersion(_pending.Version);
         IsBannerVisible = false;
     }
 
-    /// <summary>
-    /// Schedule the next periodic re-check using a
-    /// <see cref="DispatcherTimer"/> driven by
-    /// <see cref="UpdateCheckCadence"/>. <see cref="UpdateCheckCadence.StartupOnly"/>
-    /// → no timer. Tests can opt out of the WPF dispatcher by
-    /// constructing with <c>useDispatcherTimer: false</c>.
-    /// </summary>
+    private async Task DownloadAndApplyAsync(UpdateCheckResult update, CancellationToken ct)
+    {
+        await _updateGate.WaitAsync(ct).ConfigureAwait(true);
+        try
+        {
+            IsBannerVisible = true;
+            StatusText = $"Downloading update v{update.Version}...";
+            await _updates.DownloadAsync(update, ct).ConfigureAwait(true);
+            ct.ThrowIfCancellationRequested();
+            await _updates.ApplyOnNextLaunchAsync(update, ct).ConfigureAwait(true);
+            ct.ThrowIfCancellationRequested();
+            StatusText = _updates.CanAutoApply
+                ? $"Update v{update.Version} ready. It will install on next launch."
+                : $"Release page opened for v{update.Version}.";
+        }
+        finally
+        {
+            _updateGate.Release();
+        }
+    }
+
+    private void ShowFailure(UpdateCheckResult update, Exception error)
+    {
+        if (update.Version is not null)
+            _promptedVersions.Remove(update.Version);
+        IsBannerVisible = true;
+        _failedVersion = update.Version;
+        StatusText = $"Could not update to v{update.Version}: {error.Message}. DiffViewer will check again later.";
+    }
+
     private void ScheduleNextRecheck()
     {
-        if (!_useDispatcherTimer) return;
+        if (_isDisposed) return;
         _timer?.Stop();
-
         var interval = _getCadence().ToInterval();
-        if (interval is null) return; // StartupOnly opts out
-
+        if (interval is null) return;
         _timer = new DispatcherTimer { Interval = interval.Value };
         _timer.Tick += OnTimerTick;
         _timer.Start();
@@ -229,24 +254,19 @@ public sealed partial class UpdateNotificationViewModel : ObservableObject, IDis
     {
         if (_timer is null) return;
         _timer.Stop();
-        // Skip the recheck if the user is still looking at a previous
-        // notification — they'll see the latest version after Dismiss
-        // / Skip / Install. Otherwise rerun the StartAsync flow.
-        if (IsBannerVisible)
-        {
-            ScheduleNextRecheck();
-            return;
-        }
         await StartAsync(CancellationToken.None);
     }
 
     public void Dispose()
     {
+        if (_isDisposed) return;
+        _isDisposed = true;
         if (_timer is not null)
         {
             _timer.Stop();
             _timer.Tick -= OnTimerTick;
             _timer = null;
         }
+        _lifetimeCts.Cancel();
     }
 }
