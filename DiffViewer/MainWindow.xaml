@@ -12,8 +12,10 @@
         Foreground="{DynamicResource TextBrush}"
         Title="{Binding WindowTitle, FallbackValue=DiffViewer}"
         Icon="/Assets/diffviewer.ico"
-        PreviewKeyDown="OnPreviewKeyDown">
+        x:Name="Shell" PreviewKeyDown="OnPreviewKeyDown">
     <Window.InputBindings>
+        <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding Tag.GoBackCommand, ElementName=Shell}"/>
+        <KeyBinding Key="Right" Modifiers="Alt" Command="{Binding Tag.GoForwardCommand, ElementName=Shell}"/>
         <!-- Settings -->
         <KeyBinding Key="OemComma" Modifiers="Control" Command="{Binding ShowSettingsCommand}"/>
 

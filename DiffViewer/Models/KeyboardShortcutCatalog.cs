@@ -145,6 +145,14 @@ public static class KeyboardShortcutCatalog
 
         new("Navigation", new ShortcutEntry[]
         {
+            new("Alt+←", "Go back to the previous comparison or file")
+            {
+                XamlBindings = new[] { new KeyChord(Key.Left, ModifierKeys.Alt) },
+            },
+            new("Alt+→", "Go forward in navigation history")
+            {
+                XamlBindings = new[] { new KeyChord(Key.Right, ModifierKeys.Alt) },
+            },
             new("F8  /  Alt+↓", "Next change")
             {
                 XamlBindings = new[]
@@ -207,6 +215,7 @@ public static class KeyboardShortcutCatalog
 
         new("Mouse actions", new ShortcutEntry[]
         {
+            new("Mouse back / forward", "Go back or forward in navigation history"),
             new("Ctrl+wheel up / down", "Zoom in / out", "over a text diff"),
             new("Right-click hunk", "Stage / Unstage / Revert hunk", "working tree only"),
             new("Right-click file", "Stage / Unstage / Revert / Delete file", "working tree only"),

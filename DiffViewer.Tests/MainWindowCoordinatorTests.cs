@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using DiffViewer;
 using DiffViewer.Models;
@@ -162,6 +163,86 @@ public class MainWindowCoordinatorTests
         coordinator.Current.Should().NotBeNull().And.NotBeSameAs(firstVm);
 
         await coordinator.DisposeCurrentAsync();
+    }
+
+    [WpfFact]
+    public async Task NavigationHistory_RestoresFileAndHunkAcrossRefresh_AndNewSelectionDropsForward()
+    {
+        using var repo = new TempRepo();
+        var originalA = Enumerable.Range(1, 120).Select(line => $"a-line-{line}").ToArray();
+        var originalB = new[] { "b-original" };
+        repo.WriteFile("a.txt", string.Join("\n", originalA) + "\n");
+        repo.WriteFile("b.txt", string.Join("\n", originalB) + "\n");
+        repo.InitialCommit();
+
+        var changedA = originalA.ToArray();
+        changedA[0] = "a-first-change";
+        changedA[^1] = "a-last-change";
+        repo.WriteFile("a.txt", string.Join("\n", changedA) + "\n");
+        repo.WriteFile("b.txt", "b-working-change\n");
+
+        var services = BuildServices(out _);
+        var coordinator = new MainWindowCoordinator(services, new FakeDialog(), shutdownAction: _ => { });
+        try
+        {
+            (await coordinator.StartFromParsedAsync(ParsedFor(repo))).Should().BeTrue();
+            var vm = (MainViewModel)coordinator.Current!;
+            var a = vm.FileList.FlatEntries.Single(entry => entry.RepoRelativePath == "a.txt");
+            var b = vm.FileList.FlatEntries.Single(entry => entry.RepoRelativePath == "b.txt");
+
+            vm.FileList.SelectedEntry = a;
+            await vm.DiffPane.LastLoadTask;
+            vm.DiffPane.CurrentHunks.Should().HaveCount(2);
+            await vm.NavigateNextChangeCommand.ExecuteAsync(null);
+            vm.DiffPane.CurrentHunkIndex.Should().Be(1);
+            await vm.NavigatePreviousChangeCommand.ExecuteAsync(null);
+            vm.DiffPane.CurrentHunkIndex.Should().Be(0);
+
+            var secondHunk = vm.DiffPane.CurrentHunks[1];
+            // DiffPaneView projects both editor layouts into this source-line viewport.
+            // Feed the projected range directly so the coordinator history test does
+            // not depend on a hidden test window receiving paint and scroll messages.
+            vm.DiffPane.Viewport = new ViewportState(
+                secondHunk.OldStartLine,
+                secondHunk.OldStartLine + Math.Max(1, secondHunk.OldLineCount) - 1,
+                secondHunk.NewStartLine,
+                secondHunk.NewStartLine + Math.Max(1, secondHunk.NewLineCount) - 1);
+            vm.DiffPane.CurrentHunkIndex.Should().Be(0,
+                "a viewport change alone must not change the hunk navigation index");
+
+            vm.DiffPane.IsSideBySide = false;
+            vm.DiffPane.Viewport = new ViewportState(
+                secondHunk.OldStartLine,
+                secondHunk.OldStartLine + Math.Max(1, secondHunk.OldLineCount) - 1,
+                secondHunk.NewStartLine,
+                secondHunk.NewStartLine + Math.Max(1, secondHunk.NewLineCount) - 1);
+            vm.DiffPane.CurrentHunkIndex.Should().Be(0,
+                "the inline viewport must not change the hunk navigation index");
+
+            vm.FileList.SelectedEntry = b;
+            await vm.DiffPane.LastLoadTask;
+            vm.RefreshChangeList();
+            await vm.DiffPane.LastLoadTask;
+
+            (await coordinator.GoBackAsync()).Should().BeTrue();
+            vm.FileList.SelectedEntry!.RepoRelativePath.Should().Be("a.txt");
+            vm.DiffPane.CurrentHunkIndex.Should().Be(1);
+
+            (await coordinator.GoForwardAsync()).Should().BeTrue();
+            vm.FileList.SelectedEntry!.RepoRelativePath.Should().Be("b.txt");
+
+            (await coordinator.GoBackAsync()).Should().BeTrue();
+            vm.FileList.SelectedEntry!.RepoRelativePath.Should().Be("a.txt");
+            var refreshedB = vm.FileList.FlatEntries.Single(entry => entry.RepoRelativePath == "b.txt");
+            vm.FileList.SelectedEntry = refreshedB;
+            await vm.DiffPane.LastLoadTask;
+
+            coordinator.CanGoForward.Should().BeFalse();
+        }
+        finally
+        {
+            await coordinator.DisposeCurrentAsync();
+        }
     }
 
     [Fact]

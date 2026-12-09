@@ -169,20 +169,33 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        if (_settingsService is null) return;
-
         var hwnd = new WindowInteropHelper(this).Handle;
         HwndSource.FromHwnd(hwnd)?.AddHook(OnWindowMessage);
     }
 
     /// <summary>
-    /// HwndSource hook. Observes <see cref="WM_EXITSIZEMOVE"/> to persist
-    /// geometry; never marks the message handled so the default window
-    /// proc still runs.
+    /// Mouse drivers deliver side buttons as either XBUTTON messages or browser app commands.
+    /// Handle the release before Windows translates it into a second navigation command.
     /// </summary>
     private IntPtr OnWindowMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == WM_EXITSIZEMOVE) SaveCurrentGeometry();
+        const int wmXButtonUp = 0x020C;
+        const int wmAppCommand = 0x0319;
+        const int browserBack = 1, browserForward = 2;
+        if (msg is wmXButtonUp or wmAppCommand && Tag is MainWindowCoordinator coordinator)
+        {
+            int action = msg == wmXButtonUp
+                ? (int)(wParam.ToInt64() >> 16) & 0xffff
+                : (int)(lParam.ToInt64() >> 16) & 0x0fff;
+            if (action is browserBack or browserForward)
+            {
+                var command = action == browserBack ? coordinator.GoBackCommand : coordinator.GoForwardCommand;
+                if (command.CanExecute(null)) command.Execute(null);
+                handled = true;
+                return new IntPtr(1);
+            }
+        }
         return IntPtr.Zero;
     }
 

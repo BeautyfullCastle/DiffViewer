@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using DiffViewer.Models;
 using DiffViewer.Services;
 using DiffViewer.Utility;
@@ -46,11 +48,15 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
     private readonly ContextFactory _contextFactory;
     private readonly Action<string>? _stderrWriter;
     private readonly SemaphoreSlim _switchGate = new(1, 1);
+    private readonly NavigationHistory _navigationHistory = new();
 
     private IShellViewModel? _current;
     private ContextScope? _currentScope;
     private bool _isSwitching;
     private string _switchingStatus = string.Empty;
+    private MainViewModel? _navigationSubscriber;
+    private bool _restoringNavigation;
+    private NavigationHistoryEntry? _restoreDestination;
 
     // Tracks the live PR-watcher subscription so it can be detached
     // when the current VM is swapped or disposed. Cleared whenever
@@ -75,6 +81,8 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
         _contextFactory = contextFactory ?? ((p, s, sc, ct, review) => CompositionRoot.BuildContextAsync(p, s, sc, ct, review));
         _ = shutdownAction; // Kept for backward compat; no longer used.
         _stderrWriter = stderrWriter;
+        GoBackCommand = new AsyncRelayCommand(() => GoBackAsync(), () => CanGoBack);
+        GoForwardCommand = new AsyncRelayCommand(() => GoForwardAsync(), () => CanGoForward);
     }
 
     /// <summary>
@@ -116,6 +124,18 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
 
     /// <summary>Raised after <see cref="Current"/> changes (build, swap, dispose).</summary>
     public event EventHandler? CurrentChanged;
+
+    /// <summary>Whether the window has an earlier navigation position.</summary>
+    public bool CanGoBack => _navigationHistory.CanGoBack;
+
+    /// <summary>Whether the window has a later navigation position.</summary>
+    public bool CanGoForward => _navigationHistory.CanGoForward;
+
+    /// <summary>Command for restoring the previous comparison and file.</summary>
+    public IAsyncRelayCommand GoBackCommand { get; }
+
+    /// <summary>Command for restoring the next comparison and file.</summary>
+    public IAsyncRelayCommand GoForwardCommand { get; }
 
     /// <summary>
     /// Cold-launch entry. Parses args, dispatches to the appropriate
@@ -255,9 +275,11 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
 
         _current = newVm;
         _currentScope = newScope;
+        SubscribeNavigation(newVm);
         OnCurrentChanged();
         AttachPullRequestSubscription(newVm, pr, parsed.RepoPath);
         await TryRecordAsync(parsed, review: pr, ct: ct).ConfigureAwait(true);
+        RecordNavigationState(newVm);
         return true;
     }
 
@@ -286,7 +308,9 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
 
         _current = newVm;
         _currentScope = newScope;
+        SubscribeNavigation(newVm);
         OnCurrentChanged();
+        RecordNavigationState(newVm);
         await TryRecordAsync(parsed, ct: ct).ConfigureAwait(true);
         return true;
     }
@@ -329,12 +353,98 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
         }
     }
 
+    public Task<bool> GoBackAsync(CancellationToken ct = default) => RestoreHistoryAsync(forward: false, ct);
+
+    public Task<bool> GoForwardAsync(CancellationToken ct = default) => RestoreHistoryAsync(forward: true, ct);
+
+    private async Task<bool> RestoreHistoryAsync(bool forward, CancellationToken ct)
+    {
+        await _switchGate.WaitAsync(ct).ConfigureAwait(true);
+        _restoringNavigation = true;
+        try
+        {
+            var destination = forward ? _navigationHistory.PeekForward() : _navigationHistory.PeekBack();
+            if (destination is null) return false;
+            _restoreDestination = destination;
+            var current = _current as MainViewModel;
+            if (current is null) return false;
+
+            if (!SameComparison(current, destination.Comparison) || !Equals(_currentPrRef, destination.Review))
+            {
+                IsSwitching = true;
+                SwitchingStatus = $"Loading {DescribeRepo(destination.Comparison.RepoPath)}…";
+                bool switched;
+                try
+                {
+                    switched = await SwitchContextCoreAsync(
+                        destination.Comparison,
+                        destination.Review,
+                        recordRecent: false,
+                        ct: ct,
+                        showFailureDialog: false,
+                        recordNavigation: false).ConfigureAwait(true);
+                }
+                finally
+                {
+                    IsSwitching = false;
+                    SwitchingStatus = string.Empty;
+                }
+                if (!switched) return false;
+                current = _current as MainViewModel;
+                if (current is null) return false;
+            }
+
+            var entry = destination.FilePath is null
+                ? null
+                : current.FileList.FlatEntries.FirstOrDefault(candidate =>
+                    string.Equals(candidate.RepoRelativePath, destination.FilePath, StringComparison.OrdinalIgnoreCase) &&
+                    candidate.Change.Layer == destination.Layer);
+            current.FileList.SelectedEntry = entry;
+            var loadTask = current.DiffPane.LastLoadTask;
+            // Once selection changes, finish restoring the state even if a
+            // caller cancels while the diff load is already in flight.
+            await loadTask.ConfigureAwait(true);
+
+            var selected = current.FileList.SelectedEntry;
+            bool destinationStillAdjacent = forward
+                ? _navigationHistory.IsForwardDestination(destination)
+                : _navigationHistory.IsBackDestination(destination);
+            if (!destinationStillAdjacent) return false;
+            if (destination.FilePath is not null && entry is not null &&
+                (selected is null || !string.Equals(selected.RepoRelativePath, destination.FilePath, StringComparison.OrdinalIgnoreCase) ||
+                 selected.Change.Layer != destination.Layer))
+                return false;
+
+            if (forward) _navigationHistory.MoveForward();
+            else _navigationHistory.MoveBack();
+
+            if (entry is null && destination.FilePath is not null)
+            {
+                ReplaceNavigationState(current);
+            }
+            else if (destination.HunkIndex >= 0 && current.DiffPane.CurrentHunks.Count > 0)
+            {
+                current.DiffPane.JumpToHunk(Math.Min(destination.HunkIndex, current.DiffPane.CurrentHunks.Count - 1));
+            }
+
+            RaiseNavigationChanged();
+            return true;
+        }
+        finally
+        {
+            _restoringNavigation = false;
+            _restoreDestination = null;
+            _switchGate.Release();
+        }
+    }
+
     private async Task<bool> SwitchContextCoreAsync(
         ParsedCommandLine parsed,
         IReviewRef? review,
         bool recordRecent,
         CancellationToken ct,
-        bool showFailureDialog = true)
+        bool showFailureDialog = true,
+        bool recordNavigation = true)
     {
         SwitchingStatus = "Loading repository\u2026";
         var newScope = new ContextScope(_appShutdownToken);
@@ -374,11 +484,27 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
             return false;
         }
 
+        if (!recordNavigation && !_restoringNavigation && _navigationHistory.Current is { FilePath: not null } prior)
+        {
+            var priorFile = newVm.FileList.FlatEntries.FirstOrDefault(entry =>
+                string.Equals(entry.RepoRelativePath, prior.FilePath, StringComparison.OrdinalIgnoreCase) &&
+                entry.Change.Layer == prior.Layer);
+            if (priorFile is not null)
+            {
+                newVm.FileList.SelectedEntry = priorFile;
+                await newVm.DiffPane.LastLoadTask.ConfigureAwait(true);
+                if (prior.HunkIndex >= 0 && newVm.DiffPane.CurrentHunks.Count > 0)
+                    newVm.DiffPane.JumpToHunk(Math.Min(prior.HunkIndex, newVm.DiffPane.CurrentHunks.Count - 1));
+            }
+        }
+
         // Atomic swap on the calling (UI) thread.
         var outgoingVm = _current;
+        if (outgoingVm is MainViewModel outgoingMain) UnsubscribeNavigation(outgoingMain);
         DetachPullRequestSubscription();
         _current = newVm;
         _currentScope = newScope;
+        SubscribeNavigation(newVm);
         OnCurrentChanged();
 
         // Subscribe to the new VM's PR watcher (if any) so head/base
@@ -402,6 +528,11 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
         {
             await TryRecordAsync(parsed, review: review, ct: ct).ConfigureAwait(true);
         }
+        if (!_restoringNavigation)
+        {
+            if (recordNavigation) RecordNavigationState(newVm);
+            else ReplaceNavigationState(newVm);
+        }
         return true;
     }
 
@@ -412,6 +543,7 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
     public async ValueTask DisposeCurrentAsync()
     {
         var outgoing = _current;
+        if (outgoing is MainViewModel outgoingMain) UnsubscribeNavigation(outgoingMain);
         DetachPullRequestSubscription();
         _current = null;
         _currentScope = null;
@@ -695,6 +827,102 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
         CurrentChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    private void SubscribeNavigation(MainViewModel vm)
+    {
+        UnsubscribeNavigation(_navigationSubscriber);
+        _navigationSubscriber = vm;
+        vm.FileList.PropertyChanged += OnNavigationFileListPropertyChanged;
+        vm.DiffPane.PropertyChanged += OnNavigationDiffPanePropertyChanged;
+    }
+
+    private void UnsubscribeNavigation(MainViewModel? vm)
+    {
+        if (vm is null) return;
+        vm.FileList.PropertyChanged -= OnNavigationFileListPropertyChanged;
+        vm.DiffPane.PropertyChanged -= OnNavigationDiffPanePropertyChanged;
+        if (ReferenceEquals(vm, _navigationSubscriber)) _navigationSubscriber = null;
+    }
+
+    private void OnNavigationFileListPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (sender is not FileListViewModel fileList ||
+            e.PropertyName != nameof(FileListViewModel.SelectedEntry) ||
+            _current is not MainViewModel vm || !ReferenceEquals(fileList, vm.FileList) || fileList.IsReloading)
+            return;
+
+        if (fileList.SelectedEntry is null) return;
+        if (_restoringNavigation && _restoreDestination is { } target &&
+            string.Equals(fileList.SelectedEntry.RepoRelativePath, target.FilePath, StringComparison.OrdinalIgnoreCase) &&
+            fileList.SelectedEntry.Change.Layer == target.Layer)
+            return;
+        RecordNavigationState(vm);
+    }
+
+    private void OnNavigationDiffPanePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (_restoringNavigation || sender is not DiffPaneViewModel pane ||
+            e.PropertyName is not (nameof(DiffPaneViewModel.CurrentHunkIndex) or nameof(DiffPaneViewModel.Viewport)) ||
+            _current is not MainViewModel vm || !ReferenceEquals(pane, vm.DiffPane))
+            return;
+
+        var selected = vm.FileList.SelectedEntry;
+        var current = _navigationHistory.Current;
+        if (selected is not null && ReferenceEquals(pane.CurrentEntry, selected) && current is not null &&
+            string.Equals(current.FilePath, selected.RepoRelativePath, StringComparison.OrdinalIgnoreCase) &&
+            current.Layer == selected.Change.Layer)
+        {
+            int? viewedIndex = e.PropertyName == nameof(DiffPaneViewModel.Viewport)
+                ? pane.FindHunkInViewport()
+                : pane.CurrentHunkIndex;
+            if (viewedIndex is int index) _navigationHistory.UpdateCurrentHunk(index);
+        }
+    }
+
+    private void RecordNavigationState(MainViewModel vm)
+    {
+        _navigationHistory.Record(CreateNavigationEntry(vm));
+        RaiseNavigationChanged();
+    }
+
+    private void ReplaceNavigationState(MainViewModel vm)
+    {
+        _navigationHistory.ReplaceCurrent(CreateNavigationEntry(vm));
+        RaiseNavigationChanged();
+    }
+
+    private NavigationHistoryEntry CreateNavigationEntry(MainViewModel vm)
+    {
+        var selected = vm.FileList.SelectedEntry;
+        bool isLoadedSelection = selected is not null && ReferenceEquals(vm.DiffPane.CurrentEntry, selected);
+        int hunkIndex = isLoadedSelection ? vm.DiffPane.CurrentHunkIndex : -1;
+        if (!isLoadedSelection && selected is not null && _navigationHistory.Current is { } prior &&
+            ContextIdentityFactory.RepoPathsEqual(prior.Comparison.RepoPath, vm.RepoPath) &&
+            prior.Comparison.Left == vm.LeftSide && prior.Comparison.Right == vm.RightSide &&
+            string.Equals(prior.FilePath, selected.RepoRelativePath, StringComparison.OrdinalIgnoreCase) &&
+            prior.Layer == selected.Change.Layer)
+        {
+            hunkIndex = prior.HunkIndex;
+        }
+        return new NavigationHistoryEntry(
+            new ParsedCommandLine(vm.RepoPath, vm.LeftSide, vm.RightSide),
+            selected?.RepoRelativePath,
+            selected?.Change.Layer,
+            hunkIndex,
+            _currentPrRef);
+    }
+
+    private static bool SameComparison(MainViewModel vm, ParsedCommandLine comparison) =>
+        ContextIdentityFactory.RepoPathsEqual(vm.RepoPath, comparison.RepoPath) &&
+        vm.LeftSide == comparison.Left && vm.RightSide == comparison.Right;
+
+    private void RaiseNavigationChanged()
+    {
+        OnPropertyChanged(nameof(CanGoBack));
+        OnPropertyChanged(nameof(CanGoForward));
+        GoBackCommand.NotifyCanExecuteChanged();
+        GoForwardCommand.NotifyCanExecuteChanged();
+    }
+
     private static string DescribePullRequestLoading(PullRequestRef pr) =>
         $"Loading PR #{pr.Number} from {pr.Owner}/{pr.Repo}\u2026";
 
@@ -802,7 +1030,8 @@ public sealed class MainWindowCoordinator : ObservableObject, IContextSwitcher
             // recordRecent: false — auto-refresh shouldn't move the
             // recents-row timestamp (decision 5: only user clicks do).
             var swapped = await SwitchContextCoreAsync(
-                rebuilt, review: pr, recordRecent: false, _appShutdownToken).ConfigureAwait(true);
+                rebuilt, review: pr, recordRecent: false, _appShutdownToken,
+                recordNavigation: false).ConfigureAwait(true);
 
             if (swapped && _current is MainViewModel newVm)
             {

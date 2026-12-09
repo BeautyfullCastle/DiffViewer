@@ -1611,6 +1611,54 @@ public sealed partial class DiffPaneViewModel : ObservableObject, IDisposable
         RaiseHunkNav();
     }
 
+    /// <summary>
+    /// Find the active hunk when it remains visible, or the first visible hunk.
+    /// The lookup uses one binary search per side.
+    /// </summary>
+    internal int? FindHunkInViewport()
+    {
+        if (Viewport is not { } viewport || _currentHunks.Count == 0) return null;
+        bool activeHunkIsVisible = CurrentHunkIndex >= 0 && CurrentHunkIndex < _currentHunks.Count &&
+            (HunkIntersectsRange(CurrentHunkIndex, viewport.LeftFirstLine, viewport.LeftLastLine, ChangeSide.Left) ||
+             HunkIntersectsRange(CurrentHunkIndex, viewport.RightFirstLine, viewport.RightLastLine, ChangeSide.Right));
+        if (activeHunkIsVisible)
+            return CurrentHunkIndex;
+
+        var left = FindFirstHunkInLineRange(viewport.LeftFirstLine, viewport.LeftLastLine, ChangeSide.Left);
+        var right = FindFirstHunkInLineRange(viewport.RightFirstLine, viewport.RightLastLine, ChangeSide.Right);
+        if (left is null) return right;
+        if (right is null) return left;
+        return Math.Min(left.Value, right.Value);
+    }
+
+    private int? FindFirstHunkInLineRange(int firstLine, int lastLine, ChangeSide side)
+    {
+        if (firstLine < 1 || lastLine < firstLine) return null;
+        int firstVisible = LowerBoundHunkEnd(firstLine, side);
+        return firstVisible < _currentHunks.Count &&
+               HunkStartOnSide(_currentHunks[firstVisible], side) <= lastLine
+            ? firstVisible
+            : null;
+    }
+
+    private bool HunkIntersectsRange(int index, int firstLine, int lastLine, ChangeSide side) =>
+        firstLine > 0 && lastLine >= firstLine &&
+        HunkEndOnSide(_currentHunks[index], side) >= firstLine &&
+        HunkStartOnSide(_currentHunks[index], side) <= lastLine;
+
+    private int LowerBoundHunkEnd(int line, ChangeSide side)
+    {
+        int low = 0;
+        int high = _currentHunks.Count;
+        while (low < high)
+        {
+            int middle = low + (high - low) / 2;
+            if (HunkEndOnSide(_currentHunks[middle], side) < line) low = middle + 1;
+            else high = middle;
+        }
+        return low;
+    }
+
     private void RaiseHunkNav()
     {
         if (CurrentHunkIndex < 0 || CurrentHunkIndex >= _currentHunks.Count) return;
