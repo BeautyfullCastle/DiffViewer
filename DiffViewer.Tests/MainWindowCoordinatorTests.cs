@@ -181,7 +181,10 @@ public class MainWindowCoordinatorTests
         repo.WriteFile("a.txt", string.Join("\n", changedA) + "\n");
         repo.WriteFile("b.txt", "b-working-change\n");
 
-        var services = BuildServices(out _);
+        var services = BuildServices(out _) with
+        {
+            SettingsService = new SettingsService(Path.Combine(repo.Path, ".git", "diffviewer-settings.json")),
+        };
         var coordinator = new MainWindowCoordinator(services, new FakeDialog(), shutdownAction: _ => { });
         try
         {
