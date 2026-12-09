@@ -305,10 +305,14 @@ live in `DiffViewer/DiffViewer.csproj`.
 
 ## Releases
 
-Tag-driven. Push an **annotated** `vX.Y.Z` tag and a GitHub Actions
-workflow builds the release exe and publishes it to the Releases page.
-The tag annotation is used verbatim as the release notes body, so always
-create the tag with `git tag -a` and write a meaningful message.
+Add the release notes under `## [X.Y.Z]` in `CHANGELOG.md` and push the
+release commit to this fork's `master` branch. Create an annotated
+`vX.Y.Z` tag on that commit and push the tag to `BeautyfullCastle/DiffViewer`.
+The tag push starts the [release workflow]. It builds the Windows installer,
+portable app, and update packages, then publishes them with the matching
+changelog section.
+
+[release workflow]: https://github.com/BeautyfullCastle/DiffViewer/actions/workflows/release.yml
 
 ## History
 
