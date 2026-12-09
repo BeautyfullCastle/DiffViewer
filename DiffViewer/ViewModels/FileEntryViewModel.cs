@@ -74,7 +74,9 @@ public sealed partial class FileEntryViewModel : ObservableObject
     public string RepoRelativePath => Change.Path.Replace('/', Path.DirectorySeparatorChar);
 
     /// <summary>Absolute path (computed from repo root + the relative path).</summary>
-    public string FullPath => Path.Combine(_repoRoot, RepoRelativePath);
+    public string FullPath => Path.Combine(
+        _repoRoot,
+        Change.WorkingTreePath.Replace('/', Path.DirectorySeparatorChar));
 
     /// <summary>Final filename (basename) only.</summary>
     public string FileName => Path.GetFileName(RepoRelativePath);
@@ -101,13 +103,15 @@ public sealed partial class FileEntryViewModel : ObservableObject
     private bool IndexBlobDiffersFromDisk()
     {
         if (!ExistsOnDisk) return true;
-        if (Change.RightBlobSha is null) return false;
+        var indexBlobSha = Change.IsLeftWorkingTree ? Change.LeftBlobSha : Change.RightBlobSha;
+        var indexFileSize = Change.IsLeftWorkingTree ? Change.LeftFileSizeBytes : Change.RightFileSizeBytes;
+        if (indexBlobSha is null) return false;
         try
         {
             // Quick file-size sanity first (cheap; right size matches index
             // blob size most of the time on legit staged-then-edited rows).
             var info = new FileInfo(FullPath);
-            return Change.RightFileSizeBytes is { } indexSize && info.Length != indexSize;
+            return indexFileSize is { } indexSize && info.Length != indexSize;
         }
         catch
         {
@@ -135,7 +139,8 @@ public sealed partial class FileEntryViewModel : ObservableObject
     /// for; whole-file Stage is the only UI path to add them.
     /// </summary>
     public bool CanStageWholeFile =>
-        Change.Layer is WorkingTreeLayer.Untracked or WorkingTreeLayer.Unstaged;
+        (!Change.IsLeftWorkingTree || !Change.IsRenameOrCopy)
+        && Change.Layer is WorkingTreeLayer.Untracked or WorkingTreeLayer.Unstaged;
 
     /// <summary>
     /// True iff "Unstage file" should appear. Only Staged rows have
@@ -146,7 +151,7 @@ public sealed partial class FileEntryViewModel : ObservableObject
     /// docstring for the future multi-path overload that would fix this.</para>
     /// </summary>
     public bool CanUnstageWholeFile =>
-        Change.Layer == WorkingTreeLayer.Staged;
+        (!Change.IsLeftWorkingTree || !Change.IsRenameOrCopy) && Change.Layer == WorkingTreeLayer.Staged;
 
     /// <summary>
     /// True iff "Revert file…" should appear. Only Unstaged rows
@@ -154,7 +159,7 @@ public sealed partial class FileEntryViewModel : ObservableObject
     /// <c>git restore -- &lt;path&gt;</c>. Destructive.
     /// </summary>
     public bool CanRevertWholeFile =>
-        Change.Layer == WorkingTreeLayer.Unstaged;
+        (!Change.IsLeftWorkingTree || !Change.IsRenameOrCopy) && Change.Layer == WorkingTreeLayer.Unstaged;
 
     /// <summary>
     /// True iff any of the three whole-file write actions is visible.

@@ -61,6 +61,9 @@ public enum CommandLineErrorKind
     /// (mixing positional and flag forms, or an unrecognized leftover).
     /// </summary>
     UnexpectedPositionalArgument,
+
+    /// <summary>The requested sides cannot form a meaningful comparison.</summary>
+    InvalidComparison,
 }
 
 /// <summary>

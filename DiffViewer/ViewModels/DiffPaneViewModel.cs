@@ -1825,11 +1825,39 @@ public sealed partial class DiffPaneViewModel : ObservableObject, IDisposable
     public HunkPatchInputs? BuildHunkPatchInputs(DiffHunk hunk)
     {
         if (_currentEntry is null) return null;
+        if (!_currentEntry.Change.IsLeftWorkingTree)
+        {
+            return new HunkPatchInputs(
+                FilePath: _currentEntry.Change.WorkingTreePath,
+                Hunk: hunk,
+                LeftSource: _cachedLeftText,
+                RightSource: _cachedRightText);
+        }
+        if (_currentEntry.Change.IsRenameOrCopy) return null;
+
+        var reversedHunk = hunk with
+        {
+            OldStartLine = hunk.NewStartLine,
+            OldLineCount = hunk.NewLineCount,
+            NewStartLine = hunk.OldStartLine,
+            NewLineCount = hunk.OldLineCount,
+            Lines = hunk.Lines.Select(line => line with
+            {
+                Kind = line.Kind switch
+                {
+                    DiffLineKind.Inserted => DiffLineKind.Deleted,
+                    DiffLineKind.Deleted => DiffLineKind.Inserted,
+                    _ => line.Kind,
+                },
+                OldLineNumber = line.NewLineNumber,
+                NewLineNumber = line.OldLineNumber,
+            }).ToArray(),
+        };
         return new HunkPatchInputs(
-            FilePath: _currentEntry.Change.Path,
-            Hunk: hunk,
-            LeftSource: _cachedLeftText,
-            RightSource: _cachedRightText);
+            FilePath: _currentEntry.Change.WorkingTreePath,
+            Hunk: reversedHunk,
+            LeftSource: _cachedRightText,
+            RightSource: _cachedLeftText);
     }
 
     /// <summary>The file currently shown in the diff pane (null if none).</summary>
@@ -1847,9 +1875,12 @@ public sealed partial class DiffPaneViewModel : ObservableObject, IDisposable
         var layer = _currentEntry?.Change.Layer;
 
         IsCaretInHunk = hunk is not null;
-        CanStageHunkAtCaret  = hunk is not null && layer == WorkingTreeLayer.Unstaged;
-        CanUnstageHunkAtCaret = hunk is not null && layer == WorkingTreeLayer.Staged;
-        CanRevertHunkAtCaret  = hunk is not null && layer == WorkingTreeLayer.Unstaged;
+        bool writable = _currentEntry is null
+            || !_currentEntry.Change.IsLeftWorkingTree
+            || !_currentEntry.Change.IsRenameOrCopy;
+        CanStageHunkAtCaret  = writable && hunk is not null && layer == WorkingTreeLayer.Unstaged;
+        CanUnstageHunkAtCaret = writable && hunk is not null && layer == WorkingTreeLayer.Staged;
+        CanRevertHunkAtCaret  = writable && hunk is not null && layer == WorkingTreeLayer.Unstaged;
     }
 
     /// <summary>Most recent right-click snapshot; bound by MenuItem.CommandParameter.</summary>

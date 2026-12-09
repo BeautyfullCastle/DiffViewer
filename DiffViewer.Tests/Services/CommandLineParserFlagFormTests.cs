@@ -371,7 +371,7 @@ public class CommandLineParserFlagFormTests
     }
 
     [Fact]
-    public void Flags_BothWorking_Allowed()
+    public void Flags_BothWorking_AreRejected()
     {
         // Edge case: both sides are WORKING. The parser doesn't reject this —
         // it's a no-op diff at the model layer, not a parse error. Surfacing
@@ -383,9 +383,9 @@ public class CommandLineParserFlagFormTests
         var result = parser.Parse(
             new[] { "--repo", Repo, "--left", "WORKING", "--right", "WORKING" }, env);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Parsed!.Left.Should().BeOfType<DiffSide.WorkingTree>();
-        result.Parsed.Right.Should().BeOfType<DiffSide.WorkingTree>();
+        result.IsSuccess.Should().BeFalse();
+        result.Error!.Kind.Should().Be(CommandLineErrorKind.InvalidComparison);
+        result.Error.Message.Should().Contain("compared with itself");
     }
 
     [Fact]

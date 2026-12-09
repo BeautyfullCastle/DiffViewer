@@ -192,23 +192,23 @@ public sealed partial class MainViewModel : ObservableObject, IShellViewModel, I
     [RelayCommand]
     private async Task StageFile(FileEntryViewModel? entry)
     {
-        if (entry is null || _gitWriteService is null) return;
-        var r = await _gitWriteService.StageFileAsync(_repository.Shape.RepoRoot, entry.Change.Path).ConfigureAwait(false);
+        if (entry is null || (entry.Change.IsLeftWorkingTree && entry.Change.IsRenameOrCopy) || _gitWriteService is null) return;
+        var r = await _gitWriteService.StageFileAsync(_repository.Shape.RepoRoot, entry.Change.WorkingTreePath).ConfigureAwait(false);
         if (!r.Success) ToastHandler?.Invoke($"Stage failed: {r.StdErr}");
     }
 
     [RelayCommand]
     private async Task UnstageFile(FileEntryViewModel? entry)
     {
-        if (entry is null || _gitWriteService is null) return;
-        var r = await _gitWriteService.UnstageFileAsync(_repository.Shape.RepoRoot, entry.Change.Path).ConfigureAwait(false);
+        if (entry is null || (entry.Change.IsLeftWorkingTree && entry.Change.IsRenameOrCopy) || _gitWriteService is null) return;
+        var r = await _gitWriteService.UnstageFileAsync(_repository.Shape.RepoRoot, entry.Change.WorkingTreePath).ConfigureAwait(false);
         if (!r.Success) ToastHandler?.Invoke($"Unstage failed: {r.StdErr}");
     }
 
     [RelayCommand]
     private async Task RevertFile(FileEntryViewModel? entry)
     {
-        if (entry is null || _gitWriteService is null) return;
+        if (entry is null || (entry.Change.IsLeftWorkingTree && entry.Change.IsRenameOrCopy) || _gitWriteService is null) return;
 
         var suppress = _settingsService?.Current.SuppressRevertFileConfirmation ?? false;
         if (!suppress)
@@ -230,7 +230,7 @@ public sealed partial class MainViewModel : ObservableObject, IShellViewModel, I
             }
         }
 
-        var r = await _gitWriteService.RevertFileAsync(_repository.Shape.RepoRoot, entry.Change.Path).ConfigureAwait(false);
+        var r = await _gitWriteService.RevertFileAsync(_repository.Shape.RepoRoot, entry.Change.WorkingTreePath).ConfigureAwait(false);
         if (!r.Success) ToastHandler?.Invoke($"Revert failed: {r.StdErr}");
     }
 
@@ -244,7 +244,7 @@ public sealed partial class MainViewModel : ObservableObject, IShellViewModel, I
         {
             var resp = ConfirmHandler?.Invoke(new ConfirmationRequest(
                 Title: "Delete file?",
-                Message: $"Move '{entry.RepoRelativePath}' to the Recycle Bin?\n\nIt can be restored from there.",
+                Message: $"Move '{entry.FullPath}' to the Recycle Bin?\n\nIt can be restored from there.",
                 ConfirmText: "Delete",
                 CancelText: "Cancel",
                 ShowDontAskAgain: true));

@@ -19,6 +19,7 @@ namespace DiffViewer.Models;
 /// <param name="IsSparseNotCheckedOut">True if the file is in the sparse set but missing from disk.</param>
 /// <param name="OldMode">Pre-change file mode (e.g. <c>0644</c>); 0 if not applicable.</param>
 /// <param name="NewMode">Post-change file mode; 0 if not applicable.</param>
+/// <param name="IsLeftWorkingTree">True when this row came from a comparison with the working tree on the left.</param>
 public sealed record FileChange(
     string Path,
     string? OldPath,
@@ -33,7 +34,8 @@ public sealed record FileChange(
     bool IsLfsPointer,
     bool IsSparseNotCheckedOut,
     int OldMode,
-    int NewMode)
+    int NewMode,
+    bool IsLeftWorkingTree = false)
 {
     /// <summary>True if the change is purely a file-mode flip (e.g. +x).</summary>
     public bool IsModeOnlyChange =>
@@ -45,4 +47,7 @@ public sealed record FileChange(
     public bool IsRenameOrCopy =>
         Status is FileStatus.Renamed or FileStatus.Copied &&
         OldPath is not null && OldPath != Path;
+
+    /// <summary>Repo-relative path of the live worktree file, when this row includes one.</summary>
+    public string WorkingTreePath => IsLeftWorkingTree && OldPath is not null ? OldPath : Path;
 }

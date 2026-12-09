@@ -109,6 +109,31 @@ public class RepositoryServiceTests
     }
 
     [Fact]
+    public void EnumerateChanges_WorkingTreeOnLeft_ReversesRenamePathsAndModes()
+    {
+        using var t = new TempRepo();
+        t.WriteFile("old.txt", string.Concat(Enumerable.Repeat("same content\n", 20)));
+        var baseCommit = t.InitialCommit("base");
+        t.DeleteWorkingFile("old.txt");
+        t.WriteFile("new.txt", string.Concat(Enumerable.Repeat("same content\n", 20)));
+        using (var repo = new Repository(t.Path))
+        {
+            Commands.Stage(repo, "*");
+        }
+        t.Commit("rename");
+
+        using var svc = new RepositoryService(t.Path);
+        var changes = svc.EnumerateChanges(
+            new DiffSide.WorkingTree(),
+            new DiffSide.CommitIsh(baseCommit.Sha));
+
+        var rename = changes.Single(c => c.Status == FileStatus.Renamed);
+        rename.Path.Should().Be("old.txt");
+        rename.OldPath.Should().Be("new.txt");
+        rename.IsLeftWorkingTree.Should().BeTrue();
+    }
+
+    [Fact]
     public void EnumerateChanges_WorkingTreeVsHead_BucketsByLayer()
     {
         using var t = new TempRepo();
@@ -135,6 +160,50 @@ public class RepositoryServiceTests
         changes.Should().Contain(x => x.Path == "b.txt" && x.Layer == WorkingTreeLayer.Unstaged);
         changes.Should().Contain(x => x.Path == "untracked.txt" && x.Layer == WorkingTreeLayer.Untracked);
         changes.Should().NotContain(x => x.Layer == WorkingTreeLayer.CommittedSinceCommit);
+    }
+
+    [Fact]
+    public void EnumerateChanges_WorkingTreeOnLeft_ReversesStatusesAndReadsActualSides()
+    {
+        using var t = new TempRepo();
+        t.WriteFile("staged.txt", "before\n");
+        t.WriteFile("unstaged.txt", "base\n");
+        t.WriteFile("deleted.txt", "tracked\n");
+        t.InitialCommit("base");
+
+        t.WriteFile("staged.txt", "index version\n");
+        t.Stage("staged.txt");
+        t.WriteFile("staged.txt", "worktree version\n");
+        t.WriteFile("unstaged.txt", "worktree edit\n");
+        t.DeleteWorkingFile("deleted.txt");
+        t.WriteFile("untracked.txt", "new file\n");
+
+        using var svc = new RepositoryService(t.Path);
+        var changes = svc.EnumerateChanges(
+            new DiffSide.WorkingTree(),
+            new DiffSide.CommitIsh("HEAD"));
+
+        var staged = changes.Single(c => c.Path == "staged.txt" && c.Layer == WorkingTreeLayer.Staged);
+        staged.Status.Should().Be(FileStatus.Modified);
+        staged.Layer.Should().Be(WorkingTreeLayer.Staged);
+        svc.ReadSide(staged, ChangeSide.Left).Text.Should().Be("index version\n");
+        svc.ReadSide(staged, ChangeSide.Right).Text.Should().Be("before\n");
+
+        var unstaged = changes.Single(c => c.Path == "unstaged.txt");
+        unstaged.Layer.Should().Be(WorkingTreeLayer.Unstaged);
+        svc.ReadSide(unstaged, ChangeSide.Left).Text.Should().Be("worktree edit\n");
+        svc.ReadSide(unstaged, ChangeSide.Right).Text.Should().Be("base\n");
+
+        var deleted = changes.Single(c => c.Path == "deleted.txt");
+        deleted.Status.Should().Be(FileStatus.Added);
+        svc.ReadSide(deleted, ChangeSide.Left).Text.Should().BeEmpty();
+        svc.ReadSide(deleted, ChangeSide.Right).Text.Should().Be("tracked\n");
+
+        var untracked = changes.Single(c => c.Path == "untracked.txt");
+        untracked.Status.Should().Be(FileStatus.Deleted);
+        svc.ReadSide(untracked, ChangeSide.Left).Text.Should().Be("new file\n");
+        svc.ReadSide(untracked, ChangeSide.Right).Text.Should().BeEmpty();
+        changes.Should().OnlyContain(c => c.IsLeftWorkingTree);
     }
 
     [Fact]

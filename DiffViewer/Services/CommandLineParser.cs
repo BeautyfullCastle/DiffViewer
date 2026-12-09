@@ -298,6 +298,13 @@ public sealed class CommandLineParser : ICommandLineParser
         var rightSide = ResolveSide(rightArg!, repoPath, env, out var rightErr);
         if (rightErr is not null) return rightErr;
 
+        if (leftSide is DiffSide.WorkingTree && rightSide is DiffSide.WorkingTree)
+        {
+            return CommandLineParseResult.Failure(
+                CommandLineErrorKind.InvalidComparison,
+                "A working tree cannot be compared with itself.");
+        }
+
         // Normalize the optional file path separator so downstream code can do
         // straight string comparisons against FileEntryViewModel.RepoRelativePath
         // (which already uses Path.DirectorySeparatorChar). Trim a leading

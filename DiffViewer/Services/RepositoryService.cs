@@ -255,7 +255,7 @@ public sealed class RepositoryService : IRepositoryService
                         EnumerateCommitVsWorkingTree(l.Reference),
 
                     (DiffSide.WorkingTree, DiffSide.CommitIsh r) =>
-                        EnumerateCommitVsWorkingTree(r.Reference),
+                        EnumerateCommitVsWorkingTree(r.Reference).Select(ReverseChange).ToList(),
 
                     _ => throw new InvalidOperationException("Working-tree vs working-tree is not a meaningful comparison."),
                 };
@@ -305,11 +305,11 @@ public sealed class RepositoryService : IRepositoryService
         // under _lock (it depends on _shape which can mutate during
         // TryReopen), but the stat call itself is plain System.IO and
         // doesn't need to hold the libgit2 lock.
-        if (!readLeft && (change.Layer == WorkingTreeLayer.Unstaged
-                       || change.Layer == WorkingTreeLayer.Untracked))
+        bool hasWorkingTreeContent = change.Layer is WorkingTreeLayer.Unstaged or WorkingTreeLayer.Untracked;
+        if (hasWorkingTreeContent && (readLeft == change.IsLeftWorkingTree))
         {
             string workPath;
-            lock (_lock) { workPath = WorkdirPath(change.Path); }
+            lock (_lock) { workPath = WorkdirPath(change.WorkingTreePath); }
             try
             {
                 var info = new FileInfo(workPath);
@@ -491,6 +491,30 @@ public sealed class RepositoryService : IRepositoryService
         }
 
         return changes;
+    }
+
+    private static FileChange ReverseChange(FileChange change)
+    {
+        var status = change.Status switch
+        {
+            DiffViewerFileStatus.Added => DiffViewerFileStatus.Deleted,
+            DiffViewerFileStatus.Deleted => DiffViewerFileStatus.Added,
+            DiffViewerFileStatus.Untracked => DiffViewerFileStatus.Deleted,
+            _ => change.Status,
+        };
+        return change with
+        {
+            Path = change.OldPath ?? change.Path,
+            OldPath = change.OldPath is null ? null : change.Path,
+            Status = status,
+            LeftBlobSha = change.RightBlobSha,
+            RightBlobSha = change.LeftBlobSha,
+            LeftFileSizeBytes = change.RightFileSizeBytes,
+            RightFileSizeBytes = change.LeftFileSizeBytes,
+            OldMode = change.NewMode,
+            NewMode = change.OldMode,
+            IsLeftWorkingTree = true,
+        };
     }
 
     private static bool IsHeadAlias(string reference) =>
@@ -707,9 +731,10 @@ public sealed class RepositoryService : IRepositoryService
         // workdir fallback (see lines around `else if (layer ==
         // WorkingTreeLayer.Unstaged)`); reading the workdir here keeps
         // the read path consistent with its documented contract above.
-        if (!readLeft && (change.Layer == WorkingTreeLayer.Unstaged || change.Layer == WorkingTreeLayer.Untracked))
+        bool readsWorkingTree = change.Layer is WorkingTreeLayer.Unstaged or WorkingTreeLayer.Untracked;
+        if (readsWorkingTree && (readLeft == change.IsLeftWorkingTree))
         {
-            var workPath = WorkdirPath(change.Path);
+            var workPath = WorkdirPath(change.WorkingTreePath);
             if (!File.Exists(workPath)) return BlobContent.Empty;
 
             var bytes = File.ReadAllBytes(workPath);
@@ -724,7 +749,9 @@ public sealed class RepositoryService : IRepositoryService
 
         // Read post-filter bytes (clean/smudge applied) so encoding detection
         // and diff happen on the "view" of the file the user expects.
-        var pathForFilters = readLeft && change.OldPath is not null ? change.OldPath : change.Path;
+        var pathForFilters = readLeft && change.OldPath is not null
+            ? change.OldPath
+            : change.Path;
         byte[] filteredBytes;
         try
         {

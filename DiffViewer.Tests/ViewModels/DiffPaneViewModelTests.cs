@@ -5,8 +5,10 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DiffViewer.Models;
 using DiffViewer.Services;
+using DiffViewer.Tests.Services;
 using DiffViewer.ViewModels;
 using FluentAssertions;
+using LibGit2Sharp;
 using Xunit;
 using ImageMetadata = DiffViewer.Models.ImageMetadata;
 
@@ -1734,6 +1736,66 @@ public class DiffPaneViewModelTests
         inputs!.FilePath.Should().Be("a.cs");
         inputs.LeftSource.Should().Be("alpha\nbeta\n");
         inputs.RightSource.Should().Be("alpha\ngamma\n");
+    }
+
+    [Fact]
+    public async Task BuildHunkPatchInputs_WorkingTreeOnLeft_ReturnsCanonicalGitPatchOrientation()
+    {
+        var repo = new FakeRepository
+        {
+            LeftText = "alpha\ngamma\n",
+            RightText = "alpha\nbeta\n",
+        };
+        HunkPatchInputs? inputs = null;
+        await RunOnUiSyncContextAsync(async () =>
+        {
+            var vm = new DiffPaneViewModel(repo, new DiffService());
+            var change = ModifiedTextFile("a.cs") with { IsLeftWorkingTree = true };
+            await vm.LoadAsync(Entry(change));
+            inputs = vm.BuildHunkPatchInputs(vm.CurrentHunks.First());
+        });
+
+        inputs.Should().NotBeNull();
+        inputs!.LeftSource.Should().Be("alpha\nbeta\n");
+        inputs.RightSource.Should().Be("alpha\ngamma\n");
+        inputs.Hunk.Lines.Should().Contain(line => line.Kind == DiffLineKind.Deleted && line.Text == "beta");
+        inputs.Hunk.Lines.Should().Contain(line => line.Kind == DiffLineKind.Inserted && line.Text == "gamma");
+    }
+
+    [Fact]
+    public async Task BuildHunkPatchInputs_WorkingTreeOnLeft_StagesAndUnstagesAgainstGitIndex()
+    {
+        using var t = new TempRepo();
+        const string committed = "alpha\nbeta\n";
+        const string working = "alpha\ngamma\n";
+        t.WriteFile("a.cs", committed);
+        t.InitialCommit();
+        t.WriteFile("a.cs", working);
+
+        var repo = new FakeRepository { LeftText = working, RightText = committed };
+        HunkPatchInputs? inputs = null;
+        await RunOnUiSyncContextAsync(async () =>
+        {
+            var vm = new DiffPaneViewModel(repo, new DiffService());
+            await vm.LoadAsync(Entry(ModifiedTextFile("a.cs") with { IsLeftWorkingTree = true }));
+            inputs = vm.BuildHunkPatchInputs(vm.CurrentHunks.First());
+        });
+
+        inputs.Should().NotBeNull();
+        var writer = new GitWriteService();
+        var stage = await writer.StageHunkAsync(t.Path, inputs!);
+        stage.Success.Should().BeTrue(stage.StdErr);
+        using (var gitRepo = new Repository(t.Path))
+        {
+            gitRepo.Lookup<Blob>(gitRepo.Index["a.cs"].Id)!.GetContentText().Should().Be(working);
+        }
+
+        var unstage = await writer.UnstageHunkAsync(t.Path, inputs!);
+        unstage.Success.Should().BeTrue(unstage.StdErr);
+        using (var gitRepo = new Repository(t.Path))
+        {
+            gitRepo.Lookup<Blob>(gitRepo.Index["a.cs"].Id)!.GetContentText().Should().Be(committed);
+        }
     }
 
     [Fact]
