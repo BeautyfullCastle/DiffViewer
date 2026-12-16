@@ -153,8 +153,10 @@ public sealed class ExternalAppLauncher : IExternalAppLauncher
                 FileName = filePath,
                 UseShellExecute = true,
             };
-            using var p = Process.Start(psi);
-            return p is null ? LaunchResult.Fail("OS-default open failed.") : LaunchResult.Ok();
+            // Explorer can open the folder in an existing process. In that
+            // case ShellExecute succeeds without returning a process handle.
+            using var process = Process.Start(psi);
+            return LaunchResult.Ok();
         }
         catch (Exception ex)
         {

@@ -57,7 +57,7 @@ public class FileListViewTests
                 {
                     var items = menu.Items.OfType<MenuItem>().ToDictionary(item => (string)item.Header);
                     items["Open in Explorer"].Command.Should().BeSameAs(main.OpenFolderInExplorerCommand);
-                    items["Refresh"].Command.Should().BeSameAs(main.RefreshListCommand);
+                    items["Refresh"].Command.Should().BeSameAs(main.RefreshCommand);
                     items.Should().NotContainKey("Copy file name");
                     copied.Clear();
                     foreach (var label in new[] { "Copy folder name", "Copy repo-relative path", "Copy full path" })

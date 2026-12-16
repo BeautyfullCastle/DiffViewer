@@ -11,6 +11,17 @@ namespace DiffViewer.Tests.Services;
 public sealed class ExternalAppLauncherTests
 {
     [Fact]
+    public void OpenWithDefaultApp_MissingPath_ReportsShellFailure()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "missing");
+
+        var result = new ExternalAppLauncher().OpenWithDefaultApp(path);
+
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Contain("OS-default open failed");
+    }
+
+    [Fact]
     public void ResolveEditor_NoConfig_StillRunsProbeFamilyOrder()
     {
         // Probe returns nothing for any name. Resolution may still succeed

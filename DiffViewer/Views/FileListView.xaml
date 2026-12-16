@@ -312,7 +312,7 @@
                       CommandParameter="{Binding}"/>
             <Separator/>
             <MenuItem Header="Refresh"
-                      Command="{Binding PlacementTarget.Tag.RefreshListCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      Command="{Binding PlacementTarget.Tag.RefreshCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                       InputGestureText="F5"/>
         </ContextMenu>
     </UserControl.Resources>
