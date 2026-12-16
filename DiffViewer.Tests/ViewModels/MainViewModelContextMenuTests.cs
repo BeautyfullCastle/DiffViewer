@@ -260,6 +260,40 @@ public class MainViewModelContextMenuTests : IDisposable
     }
 
     [Fact]
+    public async Task OpenFolderInExplorer_OpensNestedDirectoryIncludingCollapsedSegments()
+    {
+        var folder = DirectoryNodeViewModel.Build(new[]
+        {
+            ModifiedRow("src/top.cs"), ModifiedRow("src/my folder/ui/view.cs"),
+        }).OfType<DirectoryNodeViewModel>().Single().Children.Single();
+        string path = Directory.CreateDirectory(Path.Combine(_repoRoot, @"src\my folder\ui")).FullName;
+
+        await _vm.OpenFolderInExplorerCommand.ExecuteAsync(folder);
+
+        _launcher.OpenWithDefaultAppCalls.Should().Equal(path);
+    }
+
+    [Fact]
+    public async Task MissingFolder_ReportsUnavailableLocationAndStillCopiesPaths()
+    {
+        var folder = DirectoryNodeViewModel.Build(new[] { ModifiedRow("src/old/view.cs") })
+            .OfType<DirectoryNodeViewModel>().Single();
+        var toasts = new List<string>();
+        var copied = new List<string>();
+        _vm.ToastHandler = toasts.Add;
+        _vm.ClipboardWriter = copied.Add;
+
+        await _vm.OpenFolderInExplorerCommand.ExecuteAsync(folder);
+        _vm.CopyFolderNameCommand.Execute(folder);
+        _vm.CopyFolderRelativePathCommand.Execute(folder);
+        _vm.CopyFolderFullPathCommand.Execute(folder);
+
+        _launcher.OpenWithDefaultAppCalls.Should().BeEmpty();
+        toasts.Should().ContainSingle().Which.Should().Contain(@"src\old");
+        copied.Should().Equal("old", @"src\old", Path.Combine(_repoRoot, @"src\old"));
+    }
+
+    [Fact]
     public void ShowInExplorer_ForwardsFullPath()
     {
         var entry = ModifiedRow("src/foo.cs");

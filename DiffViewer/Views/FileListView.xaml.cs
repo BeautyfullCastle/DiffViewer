@@ -57,13 +57,8 @@ public partial class FileListView : UserControl
     }
 
     /// <summary>
-    /// Suppress the right-click selection highlight on section and
-    /// directory rows. No <c>ContextMenu</c> is wired to these tiers, so
-    /// the only visible effect of WPF's default right-click-selects-the-row
-    /// behavior would be a misleading "selected" highlight on a row that
-    /// then does nothing. File rows keep their normal right-click behavior
-    /// (the entry context menu fires from the row's <c>Grid</c> in
-    /// <c>EntryTemplate</c>, below this handler in the visual tree).
+    /// Keep the current file selected when a header is right-clicked.
+    /// WPF opens the folder menu on button release.
     ///
     /// <para>This is a tunneling handler, so it would otherwise fire
     /// before the file row's right-click handlers and swallow the file's

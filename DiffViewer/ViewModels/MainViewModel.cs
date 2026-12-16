@@ -1,3 +1,4 @@
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DiffViewer.Models;
@@ -164,6 +165,33 @@ public sealed partial class MainViewModel : ObservableObject, IShellViewModel, I
     public Action<string>? ToastHandler { get; set; }
 
     // ---------------- File-list context-menu commands ----------------
+
+    [RelayCommand]
+    private async Task OpenFolderInExplorer(DirectoryNodeViewModel? folder)
+    {
+        if (folder is null || _externalAppLauncher is null) return;
+        var path = Path.Join(RepoPath, folder.RepoRelativePath);
+        if (_repository.Shape.IsBare || !await Task.Run(() => Directory.Exists(path)))
+        {
+            ToastHandler?.Invoke($"Folder not found in the working tree: {folder.RepoRelativePath}");
+            return;
+        }
+
+        var result = _externalAppLauncher.OpenWithDefaultApp(path);
+        if (!result.Success) ToastHandler?.Invoke(result.ErrorMessage ?? "Could not open the folder.");
+    }
+
+    [RelayCommand]
+    private void CopyFolderName(DirectoryNodeViewModel? folder) =>
+        CopyToClipboard(Path.GetFileName(folder?.RepoRelativePath));
+
+    [RelayCommand]
+    private void CopyFolderRelativePath(DirectoryNodeViewModel? folder) =>
+        CopyToClipboard(folder?.RepoRelativePath);
+
+    [RelayCommand]
+    private void CopyFolderFullPath(DirectoryNodeViewModel? folder) =>
+        CopyToClipboard(folder is null ? null : Path.Join(RepoPath, folder.RepoRelativePath));
 
     [RelayCommand]
     private void ShowInExplorer(FileEntryViewModel? entry)

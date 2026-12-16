@@ -294,14 +294,27 @@
             </Grid>
         </DataTemplate>
 
-        <!-- Tree-view template - directory nodes show their label and recurse. -->
-        <HierarchicalDataTemplate x:Key="DirectoryTemplate"
-                                  DataType="{x:Type vm:DirectoryNodeViewModel}"
-                                  ItemsSource="{Binding Children}">
-            <TextBlock Text="{Binding Label}"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       FontWeight="SemiBold"/>
-        </HierarchicalDataTemplate>
+        <!-- Follow the clicked header when this menu is reused across folders. -->
+        <ContextMenu x:Key="DirectoryContextMenu"
+                     DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem Header="Open in Explorer"
+                      Command="{Binding PlacementTarget.Tag.OpenFolderInExplorerCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding}"/>
+            <Separator/>
+            <MenuItem Header="Copy folder name"
+                      Command="{Binding PlacementTarget.Tag.CopyFolderNameCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding}"/>
+            <MenuItem Header="Copy repo-relative path"
+                      Command="{Binding PlacementTarget.Tag.CopyFolderRelativePathCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding}"/>
+            <MenuItem Header="Copy full path"
+                      Command="{Binding PlacementTarget.Tag.CopyFolderFullPathCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding}"/>
+            <Separator/>
+            <MenuItem Header="Refresh"
+                      Command="{Binding PlacementTarget.Tag.RefreshListCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      InputGestureText="F5"/>
+        </ContextMenu>
     </UserControl.Resources>
 
     <DockPanel>
@@ -499,6 +512,9 @@
                     <HierarchicalDataTemplate DataType="{x:Type vm:DirectoryNodeViewModel}"
                                               ItemsSource="{Binding ChildrenAndFiles}">
                         <TextBlock Text="{Binding Label}"
+                                   Background="Transparent"
+                                   ContextMenu="{StaticResource DirectoryContextMenu}"
+                                   Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                    FontWeight="SemiBold">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -527,9 +543,8 @@
                              so clicking the header (not the chevron) toggles
                              expand, mirroring the affordance the old flat-mode
                              Expander had. PreviewMouseRightButtonDown is
-                             suppressed because no context menu is wired here
-                             and a right-click selection highlight on an inert
-                             row reads as misleading feedback. The toggle
+                             suppressed to keep the current file selected.
+                             The directory menu opens on button release. The toggle
                              handler walks the visual tree from
                              e.OriginalSource so a click that originated inside
                              the chevron ToggleButton is left alone (its own

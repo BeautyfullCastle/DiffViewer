@@ -16,6 +16,9 @@ public sealed partial class DirectoryNodeViewModel : ObservableObject
 
     public string Label { get; }
 
+    /// <summary>Path from the repository root, including any collapsed ancestors.</summary>
+    public string RepoRelativePath { get; }
+
     /// <summary>
     /// Stable identity used by the <see cref="DirectoryExpansionStore"/> to
     /// remember collapse state across rebuilds. Built by joining the
@@ -53,15 +56,14 @@ public sealed partial class DirectoryNodeViewModel : ObservableObject
         _expansionStore?.Set(PersistenceKey, isCollapsed: !value);
     }
 
-    public DirectoryNodeViewModel(string label)
-        : this(label, persistenceKey: string.Empty, store: null) { }
-
-    public DirectoryNodeViewModel(string label, string persistenceKey, DirectoryExpansionStore? store)
+    private DirectoryNodeViewModel(
+        string label, string repoRelativePath, string sectionKey, DirectoryExpansionStore? store)
     {
         Label = label;
-        PersistenceKey = persistenceKey;
+        RepoRelativePath = repoRelativePath;
+        PersistenceKey = $"{sectionKey}::{repoRelativePath}";
         _expansionStore = store;
-        if (store is not null && store.IsCollapsed(persistenceKey))
+        if (store is not null && store.IsCollapsed(PersistenceKey))
         {
             _isExpanded = false;
         }
@@ -136,16 +138,13 @@ public sealed partial class DirectoryNodeViewModel : ObservableObject
         return result;
     }
 
-    private static string MakeKey(string sectionKey, string fullDirPath) =>
-        $"{sectionKey}::{fullDirPath}";
-
     private static DirectoryNodeViewModel GetOrAddRoot(
         Dictionary<string, DirectoryNodeViewModel> roots, string label,
         string sectionKey, DirectoryExpansionStore? store)
     {
         if (!roots.TryGetValue(label, out var node))
         {
-            node = new DirectoryNodeViewModel(label, MakeKey(sectionKey, label), store);
+            node = new DirectoryNodeViewModel(label, label, sectionKey, store);
             roots[label] = node;
         }
         return node;
@@ -159,24 +158,10 @@ public sealed partial class DirectoryNodeViewModel : ObservableObject
             string.Equals(c.Label, label, StringComparison.OrdinalIgnoreCase));
         if (existing is not null) return existing;
 
-        // Derive the child's full directory path from the parent's persistence
-        // key so siblings share a stable prefix (parent's section-prefixed path).
-        var parentDirPath = StripSectionPrefix(parent.PersistenceKey, sectionKey);
-        var childDirPath = string.IsNullOrEmpty(parentDirPath)
-            ? label
-            : parentDirPath + Path.DirectorySeparatorChar + label;
-
-        var child = new DirectoryNodeViewModel(label, MakeKey(sectionKey, childDirPath), store);
+        var child = new DirectoryNodeViewModel(
+            label, Path.Join(parent.RepoRelativePath, label), sectionKey, store);
         parent.Children.Add(child);
         return child;
-    }
-
-    private static string StripSectionPrefix(string persistenceKey, string sectionKey)
-    {
-        var prefix = $"{sectionKey}::";
-        return persistenceKey.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-            ? persistenceKey[prefix.Length..]
-            : persistenceKey;
     }
 
     private static void SortRecursive(DirectoryNodeViewModel node)
@@ -204,16 +189,14 @@ public sealed partial class DirectoryNodeViewModel : ObservableObject
     {
         var current = node;
         var label = node.Label;
-        var dirPath = StripSectionPrefix(node.PersistenceKey, sectionKey);
         while (current.Files.Count == 0 && current.Children.Count == 1)
         {
             var only = current.Children[0];
             label = label + Path.DirectorySeparatorChar + only.Label;
-            dirPath = StripSectionPrefix(only.PersistenceKey, sectionKey);
             current = only;
         }
 
-        var collapsed = new DirectoryNodeViewModel(label, MakeKey(sectionKey, dirPath), store);
+        var collapsed = new DirectoryNodeViewModel(label, current.RepoRelativePath, sectionKey, store);
         foreach (var f in current.Files) collapsed.Files.Add(f);
         foreach (var c in current.Children) collapsed.Children.Add(CollapseSingleChildChains(c, sectionKey, store));
         return collapsed;
