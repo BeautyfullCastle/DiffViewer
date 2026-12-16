@@ -31,26 +31,26 @@ public partial class FileListView : UserControl
             PropertyChangedEventManager.RemoveHandler(oldList, OnListPropertyChanged, string.Empty);
         if (e.NewValue is FileListViewModel newList)
             PropertyChangedEventManager.AddHandler(newList, OnListPropertyChanged, string.Empty);
-        if (IsLoaded) Dispatcher.InvokeAsync(BringSelectionIntoView, DispatcherPriority.Loaded);
+        if (IsLoaded) Dispatcher.InvokeAsync(() => BringSelectionIntoView(), DispatcherPriority.Loaded);
     }
 
     private void OnListPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (IsLoaded && sender is FileListViewModel { IsReloading: false } &&
-            e.PropertyName is nameof(FileListViewModel.SelectedEntry) or nameof(FileListViewModel.DisplayMode)
-                or nameof(FileListViewModel.IsFilterOrHideActive))
-            Dispatcher.InvokeAsync(BringSelectionIntoView, DispatcherPriority.Loaded);
+        if (!IsLoaded || sender is not FileListViewModel { IsReloading: false }) return;
+        if (e.PropertyName is nameof(FileListViewModel.SelectedEntry) or nameof(FileListViewModel.DisplayMode)
+            or nameof(FileListViewModel.IsFilterOrHideActive))
+            Dispatcher.InvokeAsync(() => BringSelectionIntoView(), DispatcherPriority.Loaded);
     }
 
     // With virtualization an offscreen file has no TreeViewItem yet. Realize
     // only its branch so keyboard navigation and --file can still select it.
-    private void BringSelectionIntoView()
+    private void BringSelectionIntoView(bool allowLayoutPass = true)
     {
         if (!IsLoaded || DataContext is not FileListViewModel model ||
             model.SelectedEntry is not { IsVisible: true } entry) return;
 
         ItemsControl parent = FilesTree;
-        foreach (var item in model.SelectionAncestors().Append(entry))
+        foreach (var item in model.AncestorsOf(entry).Append(entry))
         {
             if (model.IsFlatMode && item is DirectoryNodeViewModel) continue;
             var generator = parent.ItemContainerGenerator;
@@ -60,6 +60,13 @@ public partial class FileListView : UserControl
                 if (index < 0 || FindItemsPanel(parent) is not { } panel) return;
                 panel.BringIndexIntoViewPublic(index);
                 parent.UpdateLayout();
+                if (allowLayoutPass)
+                {
+                    // Realizing a previously hidden section changes its scroll
+                    // extent and can recycle the target during layout.
+                    Dispatcher.InvokeAsync(() => BringSelectionIntoView(allowLayoutPass: false), DispatcherPriority.ContextIdle);
+                    allowLayoutPass = false;
+                }
                 if (generator.ContainerFromItem(item) is not TreeViewItem realized) return;
                 row = realized;
             }

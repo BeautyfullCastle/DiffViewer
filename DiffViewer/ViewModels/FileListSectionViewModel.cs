@@ -26,11 +26,10 @@ public sealed partial class FileListSectionViewModel : ObservableObject
     public ObservableCollection<object> RootItems { get; }
 
     /// <summary>
-    /// Visible rows for the TreeView. Reuse the source list when all files
-    /// are visible. Hidden rows must not enter the virtualizing panel as
-    /// zero-height items, or it will create every row to fill the viewport.
+    /// Hidden rows must not enter the virtualizing panel as zero-height
+    /// items, or it will create every row to fill the viewport.
     /// </summary>
-    public IReadOnlyList<object> Children { get; private set; }
+    public ObservableCollection<object> Children { get; private set; }
 
     /// <summary>
     /// Per-layer expand state shared with the flat-mode grouped ListBox so
@@ -108,7 +107,7 @@ public sealed partial class FileListSectionViewModel : ObservableObject
         RootItems = new ObservableCollection<object>(
             DirectoryNodeViewModel.Build(Entries, sectionKey: layer.ToString(), store: store));
 
-        Children = RootItems;
+        Children = new(RootItems);
     }
 
     /// <summary>
@@ -117,10 +116,8 @@ public sealed partial class FileListSectionViewModel : ObservableObject
     internal void ApplyDisplayMode(FileListDisplayMode mode)
     {
         IReadOnlyList<object> source = mode == FileListDisplayMode.GroupedByDirectory ? RootItems : Entries;
-        Children = VisibleEntryCount == Entries.Count
-            ? source
-            : source.Where(item => item is FileEntryViewModel { IsVisible: true }
-                                        or DirectoryNodeViewModel { IsVisible: true }).ToArray();
+        Children = new(source.Where(item => item is FileEntryViewModel { IsVisible: true }
+                                                or DirectoryNodeViewModel { IsVisible: true }));
         OnPropertyChanged(nameof(Children));
     }
 }

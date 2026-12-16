@@ -228,7 +228,7 @@ public sealed partial class FileListViewModel : ObservableObject
             if (oldValue is not null) oldValue.IsSelected = false;
             if (newValue is not null)
             {
-                foreach (var ancestor in SelectionAncestors())
+                foreach (var ancestor in AncestorsOf(newValue))
                 {
                     if (ancestor is FileListSectionViewModel section) section.SharedHeader.IsExpanded = true;
                     if (ancestor is DirectoryNodeViewModel folder) folder.IsExpanded = true;
@@ -275,7 +275,8 @@ public sealed partial class FileListViewModel : ObservableObject
             // the recompute when HideViewed is off is a meaningful win
             // for large lists, since toggling viewed is a per-row action
             // that doesn't otherwise touch the tree structure.
-            if (HideViewed) RecomputeVisibility();
+            if (HideViewed && entry.IsViewed && entry.IsVisible) HideEntry(entry);
+            else if (HideViewed && !entry.IsViewed) RecomputeVisibility();
             // Notify HasAnyViewed so the toolbar's Hide-viewed button
             // appears/disappears as needed. If un-marking just cleared
             // the last viewed flag, also auto-reset HideViewed — otherwise
@@ -298,9 +299,8 @@ public sealed partial class FileListViewModel : ObservableObject
     /// The section and folders to expand and bring into view, in tree order.
     /// A collapsed label can represent several path segments.
     /// </summary>
-    internal IEnumerable<object> SelectionAncestors()
+    internal IEnumerable<object> AncestorsOf(FileEntryViewModel entry)
     {
-        if (SelectedEntry is not { } entry) yield break;
         var section = Sections.FirstOrDefault(candidate => candidate.Entries.Contains(entry));
         if (section is null) yield break;
         yield return section;
@@ -314,6 +314,29 @@ public sealed partial class FileListViewModel : ObservableObject
         {
             yield return parent;
             folders = parent.Children;
+        }
+    }
+
+    // Remove only the checked row and any newly empty folders. Replacing the
+    // entire section here would move the viewport away from the checkbox.
+    private void HideEntry(FileEntryViewModel entry)
+    {
+        entry.IsVisible = false;
+        object hidden = entry;
+        foreach (var ancestor in AncestorsOf(entry).Reverse())
+        {
+            if (ancestor is DirectoryNodeViewModel folder)
+            {
+                folder.ChildrenAndFiles.Remove(hidden);
+                folder.IsVisible = folder.ChildrenAndFiles.Count != 0;
+                if (!folder.IsVisible) hidden = folder;
+            }
+            else if (ancestor is FileListSectionViewModel section)
+            {
+                section.Children.Remove(IsFlatMode ? entry : hidden);
+                section.VisibleEntryCount--;
+                section.IsVisible = section.VisibleEntryCount != 0;
+            }
         }
     }
 
@@ -568,32 +591,10 @@ public sealed partial class FileListViewModel : ObservableObject
             section.IsVisible = visibleCount > 0;
 
             if (!changed) continue;
-            foreach (var item in section.RootItems)
-            {
-                if (item is DirectoryNodeViewModel dir) RecomputeDirVisibility(dir);
-            }
+            foreach (var folder in section.RootItems.OfType<DirectoryNodeViewModel>())
+                folder.RecomputeVisibility();
             section.ApplyDisplayMode(DisplayMode);
         }
-    }
-
-    /// <summary>
-    /// Recursive helper for <see cref="RecomputeVisibility"/>. A directory
-    /// is visible when any of its descendant files (transitively, through
-    /// nested directories) is visible.
-    /// </summary>
-    private static bool RecomputeDirVisibility(DirectoryNodeViewModel dir)
-    {
-        bool anyVisible = false;
-        foreach (var child in dir.Children)
-        {
-            if (RecomputeDirVisibility(child)) anyVisible = true;
-        }
-        foreach (var file in dir.Files)
-        {
-            if (file.IsVisible) anyVisible = true;
-        }
-        dir.IsVisible = anyVisible;
-        return anyVisible;
     }
 }
 

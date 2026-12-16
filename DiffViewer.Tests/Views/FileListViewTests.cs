@@ -124,11 +124,60 @@ public class FileListViewTests
             model.FilterText = "";
             model.SelectedEntry = model.FlatEntries[^1];
             await ExpectVisibleSelection(model.FlatEntries[^1]);
+
+            model.SelectedEntry = model.FlatEntries[753];
+            await ExpectVisibleSelection(model.FlatEntries[753]);
+            model.FlatEntries[0].IsViewed = true;
+            model.HideViewed = true;
+            await ExpectVisibleSelection(model.FlatEntries[753]);
+            var tree = Descendants<TreeView>(view).Single();
+            var scroll = Descendants<ScrollViewer>(tree).First();
+            var selected = Descendants<TreeViewItem>(tree).Single(row => row.IsSelected);
+            scroll.ScrollToVerticalOffset(scroll.VerticalOffset + selected.TranslatePoint(new Point(), tree).Y
+                - tree.ActualHeight / 2);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            model.FlatEntries[752].IsViewed = true;
+            await ExpectVisibleSelection(model.FlatEntries[753]);
+            scroll.ScrollToVerticalOffset(scroll.ExtentHeight / 10);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var visible = VisibleFiles();
+            var middle = visible.Length / 2;
+            visible[middle].IsViewed = true;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            VisibleFiles().Should().Contain(visible[middle + 1]).And.NotContain(visible[middle]);
+
+            model.SelectedEntry = visible[middle + 1];
+            await ExpectVisibleSelection(visible[middle + 1]);
+            model.SelectedEntry.IsViewed = true;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            VisibleFiles().Should().Contain(visible[middle + 2]);
+            model.HideViewed = false;
+            await ExpectVisibleSelection(visible[middle + 1]);
+
+            for (int i = 0; i < 750; i++)
+                changes[i] = changes[i] with { Layer = WorkingTreeLayer.Staged };
+            model.LoadFromChanges(changes, @"C:\repo", isCommitVsCommit: false);
+            model.SelectedEntry = model.FlatEntries[1200];
+            await ExpectVisibleSelection(model.FlatEntries[1200]);
+            model.FilterText = "item0001";
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            model.FilterText = "";
+            await ExpectVisibleSelection(model.FlatEntries[1200]);
+
+            model.SelectedEntry = model.FlatEntries[^1];
             model.DisplayMode = mode == FileListDisplayMode.GroupedByDirectory
                 ? FileListDisplayMode.RepoRelative : FileListDisplayMode.GroupedByDirectory;
             await ExpectVisibleSelection(model.FlatEntries[^1]);
             model.LoadFromChanges(changes, @"C:\repo", isCommitVsCommit: false);
             await ExpectVisibleSelection(model.FlatEntries[^1]);
+
+            FileEntryViewModel[] VisibleFiles() => Descendants<TreeViewItem>(tree)
+                .Where(row =>
+                {
+                    double top = row.TranslatePoint(new Point(), tree).Y;
+                    return top >= 0 && top < tree.ActualHeight;
+                })
+                .Select(row => row.DataContext).OfType<FileEntryViewModel>().ToArray();
         }
         finally
         {

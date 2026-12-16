@@ -35,8 +35,19 @@ public sealed partial class DirectoryNodeViewModel : ObservableObject
     /// for the grouped-by-directory mode. Sub-directories first, then files.
     /// WPF dispatches each item to the matching <c>DataTemplate</c> by type.
     /// </summary>
-    public IEnumerable<object> ChildrenAndFiles =>
-        Children.Where(folder => folder.IsVisible).Cast<object>().Concat(Files.Where(file => file.IsVisible));
+    public ObservableCollection<object> ChildrenAndFiles => _visibleChildren ??= new(
+        Children.Where(folder => folder.IsVisible).Cast<object>().Concat(Files.Where(file => file.IsVisible)));
+
+    private ObservableCollection<object>? _visibleChildren;
+
+    // A new filter replaces the section's item source. Rebuild only the
+    // folders WPF actually needs for the new viewport.
+    internal void RecomputeVisibility()
+    {
+        _visibleChildren = null;
+        foreach (var child in Children) child.RecomputeVisibility();
+        IsVisible = Children.Any(child => child.IsVisible) || Files.Any(file => file.IsVisible);
+    }
 
     [ObservableProperty]
     private bool _isExpanded = true;
