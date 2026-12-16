@@ -34,6 +34,20 @@ public partial class FileListView : UserControl
         if (IsLoaded) Dispatcher.InvokeAsync(() => BringSelectionIntoView(), DispatcherPriority.Loaded);
     }
 
+    // A recycled row may start representing a different file while its
+    // menu is open. Never let a pending action follow the recycled row.
+    private void OnRowDataContextChanged(object sender, DependencyPropertyChangedEventArgs e) =>
+        CloseRowMenu((FrameworkElement)sender);
+
+    private void OnRowUnloaded(object sender, RoutedEventArgs e) =>
+        CloseRowMenu((FrameworkElement)sender);
+
+    private static void CloseRowMenu(FrameworkElement row)
+    {
+        if (row.ContextMenu is { IsOpen: true } menu && menu.PlacementTarget == row)
+            menu.IsOpen = false;
+    }
+
     private void OnListPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (!IsLoaded || sender is not FileListViewModel { IsReloading: false }) return;

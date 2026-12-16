@@ -194,6 +194,7 @@
              regardless of display mode. -->
         <DataTemplate x:Key="EntryTemplate" DataType="{x:Type vm:FileEntryViewModel}">
             <Grid ContextMenu="{StaticResource FileEntryContextMenu}"
+                  DataContextChanged="OnRowDataContextChanged" Unloaded="OnRowUnloaded"
                   Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -501,6 +502,7 @@
                         <TextBlock Text="{Binding Label}"
                                    Background="Transparent"
                                    ContextMenu="{StaticResource DirectoryContextMenu}"
+                                   DataContextChanged="OnRowDataContextChanged" Unloaded="OnRowUnloaded"
                                    Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                                    FontWeight="SemiBold">
                             <TextBlock.Style>
