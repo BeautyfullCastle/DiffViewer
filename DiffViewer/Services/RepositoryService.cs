@@ -7,6 +7,9 @@ using DiffViewerFileStatus = DiffViewer.Models.FileStatus;
 
 namespace DiffViewer.Services;
 
+internal sealed class MissingRevisionException(string reference, string repositoryPath)
+    : InvalidOperationException($"Cannot resolve `{reference}` in repo {repositoryPath}");
+
 /// <summary>
 /// LibGit2Sharp-backed <see cref="IRepositoryService"/>. Owns one
 /// <see cref="Repository"/> instance for the lifetime of the window.
@@ -393,9 +396,9 @@ public sealed class RepositoryService : IRepositoryService
     private List<FileChange> EnumerateCommitVsCommit(string leftRef, string rightRef)
     {
         var leftCommit = CommitIshResolver.PeelToCommit(_repo, leftRef)
-            ?? throw new InvalidOperationException($"Cannot resolve `{leftRef}` in repo {_repoPath}");
+            ?? throw new MissingRevisionException(leftRef, _repoPath);
         var rightCommit = CommitIshResolver.PeelToCommit(_repo, rightRef)
-            ?? throw new InvalidOperationException($"Cannot resolve `{rightRef}` in repo {_repoPath}");
+            ?? throw new MissingRevisionException(rightRef, _repoPath);
 
         var compareOptions = BuildCompareOptions();
         var changes = new List<FileChange>();
@@ -421,7 +424,7 @@ public sealed class RepositoryService : IRepositoryService
         Commit? leftCommit = leftIsUnbornHead ? null : CommitIshResolver.PeelToCommit(_repo, leftRef);
         if (!leftIsUnbornHead && leftCommit is null)
         {
-            throw new InvalidOperationException($"Cannot resolve `{leftRef}` in repo {_repoPath}");
+            throw new MissingRevisionException(leftRef, _repoPath);
         }
 
         var headCommit = unbornHead ? null : _repo.Head.Tip;

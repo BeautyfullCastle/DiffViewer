@@ -438,8 +438,7 @@ public sealed partial class MainViewModel : ObservableObject, IShellViewModel, I
             ToastHandler?.Invoke("Comparison source is no longer reachable.");
             return;
         }
-        RefreshChangeList();
-        ToastHandler?.Invoke(FileList.FlatEntries.Count == 0 ? "No changes." : "Refreshed.");
+        RefreshChangeList(showConfirmation: true);
     }
 
     [RelayCommand] private void ToggleIgnoreWhitespace()  => DiffPane.IgnoreWhitespace  = !DiffPane.IgnoreWhitespace;
@@ -838,12 +837,25 @@ public sealed partial class MainViewModel : ObservableObject, IShellViewModel, I
     /// completion can trigger it directly. Must run on the UI thread when
     /// it touches FileList.
     /// </summary>
-    public void RefreshChangeList()
+    public void RefreshChangeList(bool showConfirmation = false)
     {
         _repository.RefreshIndex();
-        var changes = _repository.EnumerateChanges(_left, _right);
+        IReadOnlyList<FileChange> changes;
+        try
+        {
+            changes = _repository.EnumerateChanges(_left, _right);
+        }
+        catch (MissingRevisionException)
+        {
+            // A branch can disappear between opening a comparison and
+            // refreshing it. Keep the last successful list on screen.
+            ToastHandler?.Invoke("Comparison source is no longer reachable.");
+            return;
+        }
         FileList.LoadFromChanges(changes, _repository.Shape.RepoRoot, _isCommitVsCommit);
         StartPreDiffPass();
+        if (showConfirmation)
+            ToastHandler?.Invoke(FileList.FlatEntries.Count == 0 ? "No changes." : "Refreshed.");
     }
 
     private void StartPreDiffPass()
@@ -918,7 +930,7 @@ public sealed partial class MainViewModel : ObservableObject, IShellViewModel, I
             _missedChangeKindWhilePaused != RepositoryChangeKind.None)
         {
             _missedChangeKindWhilePaused = RepositoryChangeKind.None;
-            MarshalToUi(RefreshChangeList);
+            MarshalToUi(() => RefreshChangeList());
             return;
         }
 
@@ -954,7 +966,7 @@ public sealed partial class MainViewModel : ObservableObject, IShellViewModel, I
             return;
         }
 
-        MarshalToUi(RefreshChangeList);
+        MarshalToUi(() => RefreshChangeList());
     }
 
     private void OnChangeListUpdated(object? sender, ChangeListUpdatedEventArgs e)
