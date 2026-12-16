@@ -13,6 +13,17 @@ body. Keep section headings exact and write notes in Markdown.
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-16
+
+### Added
+
+- In **Grouped by directory**, right-click a folder to open it in Explorer or refresh the list. You can also copy its name, repo-relative path, or full path.
+- Folder commands keep the current file selected. You can copy paths even when the folder only exists in a compared commit.
+
+### Changed
+
+- Large comparisons use less memory. The file list now creates rows near the visible area and leaves out filtered files.
+
 ## [1.11.0] - 2026-12-09
 
 ### Added
@@ -894,7 +905,8 @@ The binary is unsigned, so Windows SmartScreen may warn on first
 launch — click **"More info"** → **"Run anyway"**. Code signing is
 planned for a later release.
 
-[Unreleased]: https://github.com/BeautyfullCastle/DiffViewer/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/BeautyfullCastle/DiffViewer/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/BeautyfullCastle/DiffViewer/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/BeautyfullCastle/DiffViewer/compare/v1.10.0...v1.11.0
 [1.7.0]: https://github.com/geevensingh/DiffViewer/compare/v1.6.0...v1.7.0
 [0.6.0]: https://github.com/geevensingh/DiffViewer/compare/v0.5.0...v0.6.0
