@@ -26,22 +26,11 @@ public sealed partial class FileListSectionViewModel : ObservableObject
     public ObservableCollection<object> RootItems { get; }
 
     /// <summary>
-    /// First-level children for the unified TreeView, projected from
-    /// <see cref="Entries"/> in the flat display modes and from
-    /// <see cref="RootItems"/> in grouped-by-directory mode. Mutated
-    /// in place by <see cref="ApplyDisplayMode"/> so the bound
-    /// <c>HierarchicalDataTemplate.ItemsSource</c> receives incremental
-    /// CollectionChanged notifications rather than a full PropertyChanged
-    /// re-bind.
-    ///
-    /// <para>Typed as <see cref="object"/> because the source collections
-    /// hold different element types (<see cref="FileEntryViewModel"/> vs
-    /// <see cref="DirectoryNodeViewModel"/>); WPF dispatches each item to
-    /// its matching <c>DataTemplate</c> by runtime type, the same way the
-    /// grouped-view templates already do for
-    /// <see cref="DirectoryNodeViewModel.ChildrenAndFiles"/>.</para>
+    /// Visible rows for the TreeView. Reuse the source list when all files
+    /// are visible. Hidden rows must not enter the virtualizing panel as
+    /// zero-height items, or it will create every row to fill the viewport.
     /// </summary>
-    public ObservableCollection<object> Children { get; } = new();
+    public IReadOnlyList<object> Children { get; private set; }
 
     /// <summary>
     /// Per-layer expand state shared with the flat-mode grouped ListBox so
@@ -119,37 +108,19 @@ public sealed partial class FileListSectionViewModel : ObservableObject
         RootItems = new ObservableCollection<object>(
             DirectoryNodeViewModel.Build(Entries, sectionKey: layer.ToString(), store: store));
 
-        // Default to the directory projection so a section constructed
-        // without an explicit mode call (older test paths via the
-        // two-/three-arg constructors) still has a sensible Children
-        // collection. FileListViewModel.LoadFromChanges calls
-        // ApplyDisplayMode immediately after construction to install the
-        // mode the rest of the VM was loaded with.
-        ApplyDisplayMode(FileListDisplayMode.GroupedByDirectory);
+        Children = RootItems;
     }
 
     /// <summary>
-    /// Repopulate <see cref="Children"/> for the supplied display mode:
-    /// the flat <see cref="FileListDisplayMode.FullPath"/> and
-    /// <see cref="FileListDisplayMode.RepoRelative"/> modes project from
-    /// <see cref="Entries"/> (files listed directly under the section);
-    /// <see cref="FileListDisplayMode.GroupedByDirectory"/> projects from
-    /// <see cref="RootItems"/> (a nested directory tree, with repo-root
-    /// files surfaced as siblings of the root directories). Called by
-    /// <see cref="FileListViewModel"/> after construction and again whenever
-    /// the active display mode changes, so the unified TreeView reflects
-    /// the right shape without rebuilding the section.
+    /// Project the current display mode after a mode or visibility change.
     /// </summary>
     internal void ApplyDisplayMode(FileListDisplayMode mode)
     {
-        Children.Clear();
-        if (mode == FileListDisplayMode.GroupedByDirectory)
-        {
-            foreach (var item in RootItems) Children.Add(item);
-        }
-        else
-        {
-            foreach (var entry in Entries) Children.Add(entry);
-        }
+        IReadOnlyList<object> source = mode == FileListDisplayMode.GroupedByDirectory ? RootItems : Entries;
+        Children = VisibleEntryCount == Entries.Count
+            ? source
+            : source.Where(item => item is FileEntryViewModel { IsVisible: true }
+                                        or DirectoryNodeViewModel { IsVisible: true }).ToArray();
+        OnPropertyChanged(nameof(Children));
     }
 }

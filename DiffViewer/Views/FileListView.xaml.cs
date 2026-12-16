@@ -1,9 +1,12 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using System.Windows.Threading;
+using DiffViewer.ViewModels;
 
 namespace DiffViewer.Views;
 
@@ -18,6 +21,62 @@ public partial class FileListView : UserControl
     public FileListView()
     {
         InitializeComponent();
+        DataContextChanged += OnFileListChanged;
+        Loaded += (_, _) => BringSelectionIntoView();
+    }
+
+    private void OnFileListChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.OldValue is FileListViewModel oldList)
+            PropertyChangedEventManager.RemoveHandler(oldList, OnListPropertyChanged, string.Empty);
+        if (e.NewValue is FileListViewModel newList)
+            PropertyChangedEventManager.AddHandler(newList, OnListPropertyChanged, string.Empty);
+        if (IsLoaded) Dispatcher.InvokeAsync(BringSelectionIntoView, DispatcherPriority.Loaded);
+    }
+
+    private void OnListPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (IsLoaded && sender is FileListViewModel { IsReloading: false } &&
+            e.PropertyName is nameof(FileListViewModel.SelectedEntry) or nameof(FileListViewModel.DisplayMode)
+                or nameof(FileListViewModel.IsFilterOrHideActive))
+            Dispatcher.InvokeAsync(BringSelectionIntoView, DispatcherPriority.Loaded);
+    }
+
+    // With virtualization an offscreen file has no TreeViewItem yet. Realize
+    // only its branch so keyboard navigation and --file can still select it.
+    private void BringSelectionIntoView()
+    {
+        if (!IsLoaded || DataContext is not FileListViewModel model ||
+            model.SelectedEntry is not { IsVisible: true } entry) return;
+
+        ItemsControl parent = FilesTree;
+        foreach (var item in model.SelectionAncestors().Append(entry))
+        {
+            if (model.IsFlatMode && item is DirectoryNodeViewModel) continue;
+            var generator = parent.ItemContainerGenerator;
+            if (generator.ContainerFromItem(item) is not TreeViewItem row)
+            {
+                int index = parent.Items.IndexOf(item);
+                if (index < 0 || FindItemsPanel(parent) is not { } panel) return;
+                panel.BringIndexIntoViewPublic(index);
+                parent.UpdateLayout();
+                if (generator.ContainerFromItem(item) is not TreeViewItem realized) return;
+                row = realized;
+            }
+            parent = row;
+        }
+        parent.BringIntoView();
+    }
+
+    private static VirtualizingPanel? FindItemsPanel(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is VirtualizingPanel { IsItemsHost: true } panel) return panel;
+            if (child is not TreeViewItem && FindItemsPanel(child) is { } nested) return nested;
+        }
+        return null;
     }
 
     /// <summary>

@@ -454,28 +454,15 @@
              applies per-tier styles because each VM type binds different
              state (sections use SharedHeader.IsExpanded, directories use
              their own IsExpanded, files use IsSelected). -->
-        <ScrollViewer VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled">
-            <!-- ScrollViewer.HorizontalScrollBarVisibility=Disabled on
-                 the TreeView (the attached-property setter below) is
-                 load-bearing for the per-row layout: TreeView has its
-                 own internal ScrollViewer in its default template and
-                 that's the one measuring each TreeViewItem's available
-                 width. Disabling its horizontal scroll forces it to
-                 measure items with the viewport width rather than
-                 infinite, so the FileStyle's
-                 HorizontalContentAlignment=Stretch can actually push the
-                 viewed-toggle checkbox to the right edge of the row.
-                 Without this, every TreeViewItem renders at its content's
-                 natural width and the checkbox sits flush against the
-                 filename. Long filenames ellipsize via TextTrimming on
-                 the filename TextBlock, so losing horizontal scroll
-                 costs nothing in practice. The outer ScrollViewer's HSB
-                 is also disabled for symmetry. -->
+        <!-- Let the tree own scrolling. An outer ScrollViewer measures
+             it with infinite height and forces every row to be created. -->
             <TreeView x:Name="FilesTree"
                       ItemsSource="{Binding Sections}"
                       BorderThickness="0"
+                      ScrollViewer.CanContentScroll="True"
+                      ScrollViewer.VerticalScrollBarVisibility="Auto"
                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      VirtualizingPanel.ScrollUnit="Pixel"
                       VirtualizingStackPanel.IsVirtualizing="True"
                       VirtualizingStackPanel.VirtualizationMode="Recycling"
                       KeyDown="OnTreeKeyDown">
@@ -550,13 +537,8 @@
                              the chevron ToggleButton is left alone (its own
                              ToggleButton handler will toggle once).
 
-                             IsVisible→Collapsed DataTriggers implement the
-                             filter / Hide-viewed collapse: when a section,
-                             directory, or file row has no business being on
-                             screen the TreeViewItem disappears entirely.
-                             Collapse-by-visibility is independent of the
-                             user-driven IsExpanded collapse, so expand
-                             state survives a filter toggle. -->
+                             Sections with no visible children collapse
+                             independently of the user's expand state. -->
                         <views:FileListItemContainerStyleSelector.SectionStyle>
                             <Style TargetType="TreeViewItem">
                                 <Setter Property="IsExpanded" Value="{Binding SharedHeader.IsExpanded, Mode=TwoWay}"/>
@@ -578,11 +560,6 @@
                                              Handler="OnHeaderLeftMouseUp"/>
                                 <EventSetter Event="PreviewMouseRightButtonDown"
                                              Handler="OnHeaderRightMouseDown"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsVisible}" Value="False">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
                             </Style>
                         </views:FileListItemContainerStyleSelector.DirectoryStyle>
                         <views:FileListItemContainerStyleSelector.FileStyle>
@@ -649,16 +626,10 @@
                                         </ControlTemplate>
                                     </Setter.Value>
                                 </Setter>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsVisible}" Value="False">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
                             </Style>
                         </views:FileListItemContainerStyleSelector.FileStyle>
                     </views:FileListItemContainerStyleSelector>
                 </TreeView.ItemContainerStyleSelector>
             </TreeView>
-        </ScrollViewer>
     </DockPanel>
 </UserControl>

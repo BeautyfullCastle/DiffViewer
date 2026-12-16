@@ -228,7 +228,11 @@ public sealed partial class FileListViewModel : ObservableObject
             if (oldValue is not null) oldValue.IsSelected = false;
             if (newValue is not null)
             {
-                ExpandAncestorsForSelection(newValue);
+                foreach (var ancestor in SelectionAncestors())
+                {
+                    if (ancestor is FileListSectionViewModel section) section.SharedHeader.IsExpanded = true;
+                    if (ancestor is DirectoryNodeViewModel folder) folder.IsExpanded = true;
+                }
                 newValue.IsSelected = true;
             }
         }
@@ -291,57 +295,26 @@ public sealed partial class FileListViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Walk the section &amp; directory tree to expand every ancestor of
-    /// <paramref name="entry"/> so a programmatic
-    /// <see cref="SelectedEntry"/> change (F7/F8 navigation, refresh-time
-    /// restoration, etc.) results in a visible, scrolled-into-view row.
-    /// No-op if the entry isn't actually present in <see cref="Sections"/>
-    /// (defensive guard against stale references during rebuilds).
+    /// The section and folders to expand and bring into view, in tree order.
+    /// A collapsed label can represent several path segments.
     /// </summary>
-    private void ExpandAncestorsForSelection(FileEntryViewModel entry)
+    internal IEnumerable<object> SelectionAncestors()
     {
-        foreach (var section in Sections)
-        {
-            if (section.Layer != entry.Change.Layer) continue;
-            foreach (var item in section.RootItems)
-            {
-                // Root files surface as bare FileEntryViewModel siblings
-                // of the root directories, so a ref-equal hit here means
-                // the entry lives at the repo root and only the section
-                // header needs to be expanded.
-                if (item is FileEntryViewModel file && ReferenceEquals(file, entry))
-                {
-                    section.SharedHeader.IsExpanded = true;
-                    return;
-                }
-                if (item is DirectoryNodeViewModel root && ExpandIfContains(root, entry))
-                {
-                    section.SharedHeader.IsExpanded = true;
-                    return;
-                }
-            }
-        }
-    }
+        if (SelectedEntry is not { } entry) yield break;
+        var section = Sections.FirstOrDefault(candidate => candidate.Entries.Contains(entry));
+        if (section is null) yield break;
+        yield return section;
 
-    private static bool ExpandIfContains(DirectoryNodeViewModel node, FileEntryViewModel target)
-    {
-        foreach (var f in node.Files)
+        var path = entry.RepoRelativePath;
+        var folders = section.RootItems.OfType<DirectoryNodeViewModel>();
+        while (folders.FirstOrDefault(folder =>
+            path.Length > folder.RepoRelativePath.Length &&
+            path[folder.RepoRelativePath.Length] == System.IO.Path.DirectorySeparatorChar &&
+            path.StartsWith(folder.RepoRelativePath, StringComparison.OrdinalIgnoreCase)) is { } parent)
         {
-            if (ReferenceEquals(f, target))
-            {
-                node.IsExpanded = true;
-                return true;
-            }
+            yield return parent;
+            folders = parent.Children;
         }
-        foreach (var child in node.Children)
-        {
-            if (ExpandIfContains(child, target))
-            {
-                node.IsExpanded = true;
-                return true;
-            }
-        }
-        return false;
     }
 
     /// <summary>
@@ -554,9 +527,7 @@ public sealed partial class FileListViewModel : ObservableObject
     };
 
     /// <summary>
-    /// Recompute the <c>IsVisible</c> / <c>VisibleEntryCount</c> flags on
-    /// every entry, section, and directory node in the tree so the bound
-    /// triggers in the view collapse hidden rows. Called whenever
+    /// Recompute visibility and exclude hidden rows from the tree whenever
     /// <see cref="FilterText"/> or <see cref="HideViewed"/> changes,
     /// after <see cref="LoadFromChanges"/> rebuilds the list, and when an
     /// individual entry's <see cref="FileEntryViewModel.IsViewed"/>
@@ -578,12 +549,14 @@ public sealed partial class FileListViewModel : ObservableObject
         foreach (var section in Sections)
         {
             int visibleCount = 0;
+            bool changed = false;
             foreach (var entry in section.Entries)
             {
                 bool matchesFilter = normalizedQuery is null
                     || FileListFilter.MatchesNormalized(entry.NormalizedPathForFilter, normalizedQuery);
                 bool passesHide = !HideViewed || !entry.IsViewed;
                 bool visible = matchesFilter && passesHide;
+                changed |= entry.IsVisible != visible;
                 entry.IsVisible = visible;
                 if (visible) visibleCount++;
             }
@@ -594,14 +567,12 @@ public sealed partial class FileListViewModel : ObservableObject
             // not inside the section's TreeViewItem.
             section.IsVisible = visibleCount > 0;
 
-            // Cascade through the directory tree for grouped-by-directory
-            // mode. The flat / repo-relative modes don't surface
-            // DirectoryNodeViewModels in the bound RootItems collection,
-            // so the inner walk is a no-op there.
+            if (!changed) continue;
             foreach (var item in section.RootItems)
             {
                 if (item is DirectoryNodeViewModel dir) RecomputeDirVisibility(dir);
             }
+            section.ApplyDisplayMode(DisplayMode);
         }
     }
 

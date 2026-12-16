@@ -36,7 +36,7 @@ public sealed partial class DirectoryNodeViewModel : ObservableObject
     /// WPF dispatches each item to the matching <c>DataTemplate</c> by type.
     /// </summary>
     public IEnumerable<object> ChildrenAndFiles =>
-        Children.Cast<object>().Concat(Files.Cast<object>());
+        Children.Where(folder => folder.IsVisible).Cast<object>().Concat(Files.Where(file => file.IsVisible));
 
     [ObservableProperty]
     private bool _isExpanded = true;

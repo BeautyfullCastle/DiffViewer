@@ -86,6 +86,67 @@ public class FileListViewTests
         }
     }
 
+    [WpfTheory]
+    [InlineData(FileListDisplayMode.GroupedByDirectory)]
+    [InlineData(FileListDisplayMode.RepoRelative)]
+    [InlineData(FileListDisplayMode.FullPath)]
+    public async Task LargeList_VirtualizesRowsAndFollowsSelectionAcrossFiltersAndRefresh(FileListDisplayMode mode)
+    {
+        var changes = Enumerable.Range(0, 1500)
+            .Select(index => Change($"src/module{index / 5:000}/ui/item{index:0000}.cs"))
+            .ToArray();
+        var model = new FileListViewModel { DisplayMode = mode };
+        var view = new FileListView { DataContext = model };
+        var window = new Window
+        {
+            Width = 480, Height = 600, Content = view,
+            ShowActivated = false, ShowInTaskbar = false, Opacity = 0,
+        };
+        try
+        {
+            window.Show();
+            model.LoadFromChanges(changes, @"C:\repo", isCommitVsCommit: false);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var rows = Descendants<TreeViewItem>(view).ToArray();
+            rows.Should().Contain(row => row.DataContext == model.FlatEntries[0]);
+            rows.Length.Should().BeLessThan(changes.Length / 2);
+
+            model.SelectedEntry = model.FlatEntries[^1];
+            await ExpectVisibleSelection(model.FlatEntries[^1]);
+            model.SelectedEntry = model.FlatEntries[0];
+            await ExpectVisibleSelection(model.FlatEntries[0]);
+
+            model.FilterText = "item1499";
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var files = Descendants<TreeViewItem>(view).Select(row => row.DataContext).OfType<FileEntryViewModel>();
+            files.Should().ContainSingle().Which.Should().BeSameAs(model.FlatEntries[^1]);
+
+            model.FilterText = "";
+            model.SelectedEntry = model.FlatEntries[^1];
+            await ExpectVisibleSelection(model.FlatEntries[^1]);
+            model.DisplayMode = mode == FileListDisplayMode.GroupedByDirectory
+                ? FileListDisplayMode.RepoRelative : FileListDisplayMode.GroupedByDirectory;
+            await ExpectVisibleSelection(model.FlatEntries[^1]);
+            model.LoadFromChanges(changes, @"C:\repo", isCommitVsCommit: false);
+            await ExpectVisibleSelection(model.FlatEntries[^1]);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        async Task ExpectVisibleSelection(FileEntryViewModel expected)
+        {
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            model.SelectedEntry.Should().BeSameAs(expected);
+            var selected = Descendants<TreeViewItem>(view).Single(row => row.IsSelected);
+            selected.DataContext.Should().BeSameAs(expected);
+            var tree = Descendants<TreeView>(view).Single();
+            var top = selected.TranslatePoint(new Point(), tree).Y;
+            top.Should().BeInRange(-1, tree.ActualHeight - selected.ActualHeight + 1);
+        }
+    }
+
     private static FileChange Change(string path) => new(
         path, null, FileStatus.Modified, null, WorkingTreeLayer.Unstaged, null, null,
         false, null, null, false, false, 0, 0);
