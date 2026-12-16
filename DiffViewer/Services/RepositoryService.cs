@@ -204,25 +204,14 @@ public sealed class RepositoryService : IRepositoryService
 
     public bool TryReopen()
     {
-        lock (_lock)
+        try
         {
-            if (!Repository.IsValid(_repoPath))
-            {
-                return false;
-            }
-
-            try
-            {
-                var fresh = new Repository(_repoPath);
-                _repo.Dispose();
-                _repo = fresh;
-                _shape = BuildShape(_repo);
-                return true;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
+            RefreshIndex();
+            return true;
+        }
+        catch (Exception error) when (error is LibGit2SharpException or IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 

@@ -736,9 +736,6 @@ public sealed partial class MainViewModel : ObservableObject, IShellViewModel, I
             if (_preDiffPass is not null) _scope.Register(_preDiffPass);
         }
 
-        _repository.ChangeListUpdated += OnChangeListUpdated;
-        _scope.RegisterCleanup(() => _repository.ChangeListUpdated -= OnChangeListUpdated);
-
         FileList.PropertyChanged += OnFileListPropertyChanged;
         _scope.RegisterCleanup(() => FileList.PropertyChanged -= OnFileListPropertyChanged);
 
@@ -839,7 +836,11 @@ public sealed partial class MainViewModel : ObservableObject, IShellViewModel, I
     /// </summary>
     public void RefreshChangeList(bool showConfirmation = false)
     {
-        _repository.RefreshIndex();
+        if (!_repository.TryReopen())
+        {
+            ToastHandler?.Invoke("Could not reopen the repository.");
+            return;
+        }
         IReadOnlyList<FileChange> changes;
         try
         {
@@ -969,15 +970,6 @@ public sealed partial class MainViewModel : ObservableObject, IShellViewModel, I
         MarshalToUi(() => RefreshChangeList());
     }
 
-    private void OnChangeListUpdated(object? sender, ChangeListUpdatedEventArgs e)
-    {
-        MarshalToUi(() =>
-        {
-            FileList.LoadFromChanges(e.Changes, _repository.Shape.RepoRoot, _isCommitVsCommit);
-            StartPreDiffPass();
-        });
-    }
-
     private void MarshalToUi(Action action)
     {
         // Short-circuit if the per-context scope is already tearing down —
@@ -1016,9 +1008,8 @@ public sealed partial class MainViewModel : ObservableObject, IShellViewModel, I
     {
         try
         {
-            // Per the plan: RefreshIndex first (drops LibGit2Sharp's stale
-            // cache), then re-enumerate, then restart pre-diff, THEN resume
-            // the watcher.
+            // Reopen the index, enumerate changes and restart pre-diff
+            // before resuming the watcher.
             MarshalToUi(() =>
             {
                 RefreshChangeList();
